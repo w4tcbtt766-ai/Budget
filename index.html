@@ -162,6 +162,23 @@
       color: var(--mint-strong);
     }
 
+    .chip-status.future {
+      background: var(--lemon);
+      color: var(--lemon-strong);
+    }
+
+    .future-banner {
+      background: #fffbeb;
+      border: 1px solid var(--lemon);
+      color: var(--lemon-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: none;
+    }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -524,25 +541,56 @@
     .year-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
     }
 
     .year-table th,
     .year-table td {
-      padding: 8px 6px;
+      padding: 9px 6px;
       border-bottom: 1px solid var(--border);
       text-align: left;
+      vertical-align: middle;
     }
 
     .year-table th {
       color: var(--muted);
       font-weight: 600;
-      font-size: 0.74rem;
+      font-size: 0.73rem;
     }
 
     .year-table tr.active-month-row {
       background: #f7f4fd;
       font-weight: 600;
+    }
+
+    .balance-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .balance-pill.surplus {
+      background: var(--mint);
+      color: var(--mint-strong);
+    }
+
+    .balance-pill.deficit {
+      background: var(--alert-bg);
+      color: var(--alert-text);
+    }
+
+    .balance-pill.even {
+      background: var(--surface-soft);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .balance-pill.locked {
+      background: var(--lemon);
+      color: var(--lemon-strong);
     }
 
     .tab-page {
@@ -620,9 +668,9 @@
     <div class="topbar">
       <div class="brand">
         <h1>Mes Enveloppes</h1>
-        <p>Multi-mois • Enveloppes cumulatives • Local</p>
+        <p>Multi-mois • Pré-remplissage par mois • Local</p>
       </div>
-      <div class="total-pill" title="Solde réel disponible">
+      <div class="total-pill" title="Solde réel disponible à la date d'aujourd'hui">
         <span class="dot"></span>
         <div>
           <span class="label">Solde réel disponible</span>
@@ -638,30 +686,31 @@
         <button type="button" class="btn-ghost" id="nextMonthBtn" title="Mois suivant">▶</button>
       </div>
       <div class="month-actions">
-        <span class="chip-status" id="carryoverBadge">Report env. : 0,00 €</span>
-        <button type="button" class="btn-primary" id="newMonthBtn" style="padding: 6px 10px; font-size: 0.76rem;">
-          Mois suivant
+        <span class="chip-status" id="monthModeBadge">Mois actif</span>
+        <button type="button" class="btn-primary" id="jumpTodayMonthBtn" style="padding: 6px 10px; font-size: 0.76rem; display: none;">
+          Revenir au mois actuel
         </button>
       </div>
     </div>
 
+    <div id="futureMonthBanner" class="future-banner"></div>
     <div id="overLimitAlert" class="alert-banner"></div>
 
     <!-- ONGLET 1 : JOUR -->
     <div class="tab-page active" id="page-today">
       <div class="kpi-grid">
         <div class="kpi-card mint">
-          <div class="kpi-label">Reste à répartir</div>
+          <div class="kpi-label" id="toAssignLabel">Reste à répartir</div>
           <div class="kpi-value" id="toAssignDisplay">0,00 €</div>
           <div class="kpi-sub" id="afterFixedSub">Après charges fixes</div>
         </div>
         <div class="kpi-card lavender">
-          <div class="kpi-label">Total enveloppes</div>
+          <div class="kpi-label" id="envKpiLabel">Total enveloppes</div>
           <div class="kpi-value" id="totalEnvelopesDisplay">0,00 €</div>
           <div class="kpi-sub">Cumul report + ajouts - dépenses</div>
         </div>
         <div class="kpi-card peach">
-          <div class="kpi-label">Dépensé ce mois</div>
+          <div class="kpi-label">Dépensé sur le mois</div>
           <div class="kpi-value" id="spentThisMonthDisplay">0,00 €</div>
           <div class="kpi-sub" id="fixedThisMonthSub">Charges fixes : 0,00 €</div>
         </div>
@@ -679,7 +728,7 @@
           <button type="submit" class="btn-rose">Dépenser</button>
         </form>
         <p class="muted-note">
-          Déduit immédiatement le montant de l'enveloppe choisie et l'ajoute au journal du mois.
+          Déduit immédiatement le montant de l'enveloppe choisie et l'ajoute au journal du mois sélectionné.
         </p>
       </section>
 
@@ -706,7 +755,7 @@
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">Revenus du mois</h2>
-          <span class="badge mint">Actualisé / mois</span>
+          <span class="badge mint" id="incomeSectionBadge">Déclenchés au 1er du mois</span>
         </div>
 
         <div class="grid-2" id="regularIncomesContainer"></div>
@@ -730,7 +779,7 @@
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">Charges fixes du mois</h2>
-          <span class="badge peach">Déduites auto</span>
+          <span class="badge peach">Déduites sur le mois</span>
         </div>
         <div id="fixedExpensesList"></div>
         <form class="inline-form" id="addFixedExpenseForm">
@@ -754,9 +803,6 @@
           <input type="number" id="transferAmountInput" step="0.01" min="0.01" placeholder="Montant €" required />
           <button type="submit" class="btn-sky">Transférer</button>
         </form>
-        <p class="muted-note">
-          Déplace un montant directement d'une enveloppe vers une autre sans toucher au reste à répartir global.
-        </p>
       </section>
 
       <section class="card">
@@ -765,7 +811,7 @@
           <span class="badge lavender" id="toAssignPill">Reste à répartir : 0,00 €</span>
         </div>
         <p class="muted-note" style="margin-top: 0; margin-bottom: 12px;">
-          Chaque enveloppe garde le report du mois précédent, additionne ce que tu ajoutes ce mois-ci et soustrait les dépenses. Tu peux aussi fixer un plafond mensuel (0 = sans plafond).
+          Les montants pré-remplis sur un mois futur n'entrent dans ton solde réel disponible qu'à partir du 1er jour de ce mois.
         </p>
 
         <div id="envelopesList"></div>
@@ -783,16 +829,19 @@
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">Suivi sur l'année</h2>
-          <span class="badge lemon">Déc 2026 → Nov 2027</span>
+          <span class="badge lemon">Gagné vs Dépensé</span>
         </div>
+        <p class="muted-note" style="margin-top: 0; margin-bottom: 10px;">
+          Compare chaque mois tes <strong>revenus</strong> (gagné) à tes <strong>charges fixes + dépenses</strong> (dépensé) pour repérer les mois en surplus, en déficit ou à l'équilibre.
+        </p>
         <div style="overflow-x: auto;">
           <table class="year-table">
             <thead>
               <tr>
                 <th>Mois</th>
-                <th>Revenus</th>
-                <th>Charges + Dép.</th>
-                <th>Enveloppes</th>
+                <th>Gagné</th>
+                <th>Dépensé</th>
+                <th>Bilan du mois</th>
               </tr>
             </thead>
             <tbody id="yearOverviewBody"></tbody>
@@ -809,7 +858,7 @@
           Données enregistrées uniquement dans le navigateur de ton téléphone.
         </p>
         <div class="install-tip">
-          <strong>Pour ne plus voir la barre Safari :</strong> ouvre le lien sur ton téléphone, appuie sur <strong>Partager → Sur l'écran d'accueil</strong>, puis ouvre l'icône créée : elle s'ouvre en plein écran comme une vraie app.
+          <strong>Mode plein écran :</strong> ouvre le lien sur ton téléphone, fais <strong>Partager → Sur l'écran d'accueil</strong>, puis ouvre l'icône créée pour utiliser l'appli sans barre Safari.
         </div>
         <div class="footer-tools">
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -845,13 +894,26 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = "pastel_budget_multimonth_v2";
+    const STORAGE_KEY = "pastel_budget_multimonth_v4";
 
     const MONTH_KEYS = [
       "2026-12", "2027-01", "2027-02", "2027-03",
       "2027-04", "2027-05", "2027-06", "2027-07",
       "2027-08", "2027-09", "2027-10", "2027-11"
     ];
+
+    function getRealCurrentMonthKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const key = `${y}-${m}`;
+      if (MONTH_KEYS.includes(key)) return key;
+      return key < MONTH_KEYS[0] ? MONTH_KEYS[0] : MONTH_KEYS[MONTH_KEYS.length - 1];
+    }
+
+    function isMonthUnlocked(ym, realCurrentKey) {
+      return ym <= realCurrentKey;
+    }
 
     function formatMonthLabel(ym) {
       const [y, m] = ym.split("-").map(Number);
@@ -878,8 +940,10 @@
       };
     }
 
+    const realCurrentMonth = getRealCurrentMonthKey();
+
     const defaultState = {
-      activeMonth: "2026-12",
+      activeMonth: realCurrentMonth,
       activeTab: "page-today",
       initialSavingsCents: 0,
       envelopeDefinitions: [
@@ -935,7 +999,7 @@
         return {
           ...structuredClone(defaultState),
           ...parsed,
-          activeMonth: MONTH_KEYS.includes(parsed.activeMonth) ? parsed.activeMonth : "2026-12",
+          activeMonth: MONTH_KEYS.includes(parsed.activeMonth) ? parsed.activeMonth : realCurrentMonth,
           envelopeDefinitions: defs,
           months: mergedMonths
         };
@@ -964,7 +1028,7 @@
       return (m.transactions || []).reduce((s, t) => s + (t.amountCents || 0), 0);
     }
 
-    function computeTimeline() {
+    function computeTimeline(includeFutureInRealBalance = false) {
       const envCarryMap = {};
       for (const env of state.envelopeDefinitions) {
         envCarryMap[env.id] = 0;
@@ -975,21 +1039,32 @@
 
       MONTH_KEYS.forEach((ym, index) => {
         const m = state.months[ym];
-        const prevCarryCash = index === 0 ? (state.initialSavingsCents || 0) : runningCashCents;
+        const unlocked = includeFutureInRealBalance || isMonthUnlocked(ym, realCurrentMonth);
 
-        const incomeCents = getMonthIncomeCents(m);
-        const fixedCents = getMonthFixedCents(m);
-        const spentCents = getMonthSpentCents(m);
+        const prevCarryCash = index === 0 ? (state.initialSavingsCents || 0) : runningCashCents;
+        const rawIncomeCents = getMonthIncomeCents(m);
+        const rawFixedCents = getMonthFixedCents(m);
+        const rawSpentCents = getMonthSpentCents(m);
+
+        const incomeCents = unlocked ? rawIncomeCents : 0;
+        const fixedCents = unlocked ? rawFixedCents : 0;
+        const spentCents = unlocked ? rawSpentCents : 0;
+
         const availablePoolCents = prevCarryCash + incomeCents - fixedCents;
 
         const envelopesState = state.envelopeDefinitions.map((env) => {
           const carryoverCents = envCarryMap[env.id] || 0;
-          const addedCents = m.envelopeAllocations?.[env.id] || 0;
-          const trInCents = m.envelopeTransfersIn?.[env.id] || 0;
-          const trOutCents = m.envelopeTransfersOut?.[env.id] || 0;
-          const envSpentCents = (m.transactions || [])
+          const rawAddedCents = m.envelopeAllocations?.[env.id] || 0;
+          const rawTrInCents = m.envelopeTransfersIn?.[env.id] || 0;
+          const rawTrOutCents = m.envelopeTransfersOut?.[env.id] || 0;
+          const rawEnvSpentCents = (m.transactions || [])
             .filter((t) => t.envId === env.id)
             .reduce((s, t) => s + (t.amountCents || 0), 0);
+
+          const addedCents = unlocked ? rawAddedCents : 0;
+          const trInCents = unlocked ? rawTrInCents : 0;
+          const trOutCents = unlocked ? rawTrOutCents : 0;
+          const envSpentCents = unlocked ? rawEnvSpentCents : 0;
 
           const netAddedThisMonth = addedCents + trInCents - trOutCents;
           const totalCents = carryoverCents + netAddedThisMonth - envSpentCents;
@@ -1005,7 +1080,11 @@
             trOutCents,
             netAddedThisMonth,
             spentCents: envSpentCents,
-            totalCents
+            totalCents,
+            plannedIncomeCents: rawIncomeCents,
+            plannedFixedCents: rawFixedCents,
+            plannedAddedCents: rawAddedCents,
+            plannedSpentCents: rawEnvSpentCents
           };
         });
 
@@ -1014,12 +1093,22 @@
         const toAssignCents = availablePoolCents - totalAddedThisMonth;
         const realBalanceCents = availablePoolCents - totalAddedThisMonth - spentCents;
 
+        // Écart du mois : Gagné (revenus) - Dépensé (charges fixes + dépenses)
+        const plannedOutflowCents = rawFixedCents + rawSpentCents;
+        const plannedNetMonthCents = rawIncomeCents - plannedOutflowCents;
+
         timeline[ym] = {
           monthKey: ym,
+          unlocked,
           prevCarryCash,
           incomeCents,
           fixedCents,
           spentCents,
+          plannedIncomeCents: rawIncomeCents,
+          plannedFixedCents: rawFixedCents,
+          plannedSpentCents: rawSpentCents,
+          plannedOutflowCents,
+          plannedNetMonthCents,
           availablePoolCents,
           totalAddedThisMonth,
           totalInEnvelopesEnd,
@@ -1051,58 +1140,86 @@
 
     function renderAll() {
       saveState();
-      const timeline = computeTimeline();
+      const effectiveTimeline = computeTimeline(false);
+      const plannedTimeline = computeTimeline(true);
+
       const ym = state.activeMonth;
       const m = state.months[ym];
-      const snap = timeline[ym];
+      const isFuturePreview = !isMonthUnlocked(ym, realCurrentMonth);
+
+      const currentRealSnap = effectiveTimeline[realCurrentMonth];
+      const realBalEl = document.getElementById("realBalanceDisplay");
+      realBalEl.textContent = formatEur(currentRealSnap.realBalanceCents);
+      realBalEl.classList.toggle("negative", currentRealSnap.realBalanceCents < 0);
 
       document.getElementById("currentMonthLabel").textContent = formatMonthLabel(ym);
-      const totalEnvCarry = snap.envelopes.reduce((s, e) => s + e.carryoverCents, 0);
-      document.getElementById("carryoverBadge").textContent = `Report env. : ${formatEur(totalEnvCarry)}`;
+      const modeBadge = document.getElementById("monthModeBadge");
+      const futureBanner = document.getElementById("futureMonthBanner");
+      const jumpBtn = document.getElementById("jumpTodayMonthBtn");
 
-      const realBalEl = document.getElementById("realBalanceDisplay");
-      realBalEl.textContent = formatEur(snap.realBalanceCents);
-      realBalEl.classList.toggle("negative", snap.realBalanceCents < 0);
+      if (isFuturePreview) {
+        modeBadge.textContent = "Pré-remplissage (verrouillé)";
+        modeBadge.className = "chip-status future";
+        jumpBtn.style.display = "inline-block";
+        jumpBtn.textContent = `Mois actuel (${formatMonthLabel(realCurrentMonth).split(" ")[0]})`;
+        const pSnap = plannedTimeline[ym];
+        futureBanner.style.display = "block";
+        futureBanner.textContent = `Pré-remplissage pour ${formatMonthLabel(ym)} : ces montants (${formatEur(pSnap.plannedIncomeCents)} de revenus prévus) n'entreront dans ton solde réel disponible qu'à partir du 1er jour de ce mois.`;
+      } else {
+        modeBadge.textContent = ym === realCurrentMonth ? "Mois en cours" : "Mois passé";
+        modeBadge.className = "chip-status";
+        jumpBtn.style.display = ym === realCurrentMonth ? "none" : "inline-block";
+        jumpBtn.textContent = "Mois en cours";
+        futureBanner.style.display = "none";
+      }
+
+      const viewSnap = isFuturePreview ? plannedTimeline[ym] : effectiveTimeline[ym];
 
       const alertEl = document.getElementById("overLimitAlert");
-      if (snap.toAssignCents < 0) {
+      if (viewSnap.toAssignCents < 0) {
         alertEl.style.display = "block";
-        alertEl.textContent = `Attention : tu as alloué ${formatEur(Math.abs(snap.toAssignCents))} de plus que ton solde disponible après charges fixes ce mois-ci.`;
+        alertEl.textContent = `Attention : tu as alloué ${formatEur(Math.abs(viewSnap.toAssignCents))} de plus que le solde disponible après charges fixes sur ${formatMonthLabel(ym)}.`;
       } else {
         alertEl.style.display = "none";
       }
 
+      document.getElementById("toAssignLabel").textContent = isFuturePreview ? "Reste à répartir (prévu)" : "Reste à répartir";
       const toAssignEl = document.getElementById("toAssignDisplay");
-      toAssignEl.textContent = formatEur(snap.toAssignCents);
-      toAssignEl.classList.toggle("negative", snap.toAssignCents < 0);
-      document.getElementById("afterFixedSub").textContent = `Dispo après fixes : ${formatEur(snap.availablePoolCents)}`;
-      document.getElementById("totalEnvelopesDisplay").textContent = formatEur(snap.totalInEnvelopesEnd);
-      document.getElementById("spentThisMonthDisplay").textContent = formatEur(snap.spentCents);
-      document.getElementById("fixedThisMonthSub").textContent = `Charges fixes : ${formatEur(snap.fixedCents)}`;
-      document.getElementById("toAssignPill").textContent = `Reste à répartir : ${formatEur(snap.toAssignCents)}`;
+      toAssignEl.textContent = formatEur(viewSnap.toAssignCents);
+      toAssignEl.classList.toggle("negative", viewSnap.toAssignCents < 0);
+
+      const shownIncome = isFuturePreview ? viewSnap.plannedIncomeCents : viewSnap.incomeCents;
+      const shownFixed = isFuturePreview ? viewSnap.plannedFixedCents : viewSnap.fixedCents;
+      const shownSpent = isFuturePreview ? viewSnap.plannedSpentCents : viewSnap.spentCents;
+
+      document.getElementById("afterFixedSub").textContent = `Revenus : ${formatEur(shownIncome)} • Fixes : ${formatEur(shownFixed)}`;
+      document.getElementById("totalEnvelopesDisplay").textContent = formatEur(viewSnap.totalInEnvelopesEnd);
+      document.getElementById("spentThisMonthDisplay").textContent = formatEur(shownSpent);
+      document.getElementById("fixedThisMonthSub").textContent = `Charges fixes : ${formatEur(shownFixed)}`;
+      document.getElementById("toAssignPill").textContent = `Reste à répartir : ${formatEur(viewSnap.toAssignCents)}`;
 
       // Select dépense rapide
       const selectEl = document.getElementById("quickSpendEnvelope");
       const prevQuick = selectEl.value;
       selectEl.innerHTML = "";
-      snap.envelopes.forEach((env) => {
+      viewSnap.envelopes.forEach((env) => {
         const opt = document.createElement("option");
         opt.value = env.id;
         opt.textContent = `${env.name} (${formatEur(env.totalCents)})`;
         selectEl.appendChild(opt);
       });
-      if (prevQuick && snap.envelopes.some((e) => e.id === prevQuick)) {
+      if (prevQuick && viewSnap.envelopes.some((e) => e.id === prevQuick)) {
         selectEl.value = prevQuick;
       }
 
-      // Selects transfert entre enveloppes
+      // Selects transfert
       const fromSel = document.getElementById("transferFromSelect");
       const toSel = document.getElementById("transferToSelect");
       const prevFrom = fromSel.value;
       const prevTo = toSel.value;
       fromSel.innerHTML = "";
       toSel.innerHTML = "";
-      snap.envelopes.forEach((env) => {
+      viewSnap.envelopes.forEach((env) => {
         const o1 = document.createElement("option");
         o1.value = env.id;
         o1.textContent = `De : ${env.name} (${formatEur(env.totalCents)})`;
@@ -1113,10 +1230,10 @@
         o2.textContent = `Vers : ${env.name} (${formatEur(env.totalCents)})`;
         toSel.appendChild(o2);
       });
-      if (prevFrom && snap.envelopes.some((e) => e.id === prevFrom)) fromSel.value = prevFrom;
-      if (prevTo && snap.envelopes.some((e) => e.id === prevTo)) {
+      if (prevFrom && viewSnap.envelopes.some((e) => e.id === prevFrom)) fromSel.value = prevFrom;
+      if (prevTo && viewSnap.envelopes.some((e) => e.id === prevTo)) {
         toSel.value = prevTo;
-      } else if (snap.envelopes.length > 1) {
+      } else if (viewSnap.envelopes.length > 1) {
         toSel.selectedIndex = 1;
       }
 
@@ -1232,22 +1349,20 @@
         fixedList.appendChild(row);
       });
 
-      // Enveloppes cumulatives + plafond mensuel
+      // Enveloppes cumulatives
       const envList = document.getElementById("envelopesList");
       envList.innerHTML = "";
-      snap.envelopes.forEach((env) => {
+      viewSnap.envelopes.forEach((env) => {
         const card = document.createElement("div");
         card.className = "envelope-card";
 
+        const shownAdded = isFuturePreview ? env.plannedAddedCents : env.addedCents;
+        const shownEnvSpent = isFuturePreview ? env.plannedSpentCents : env.spentCents;
         const cap = env.monthlyCapCents || 0;
-        const pct = cap > 0 ? Math.min(100, Math.round((env.spentCents / cap) * 100)) : 0;
+        const pct = cap > 0 ? Math.min(100, Math.round((shownEnvSpent / cap) * 100)) : 0;
         const fillClass = cap > 0
-          ? (env.spentCents > cap ? "over" : (pct >= 80 ? "near" : ""))
+          ? (shownEnvSpent > cap ? "over" : (pct >= 80 ? "near" : ""))
           : "";
-
-        const netAddLabel = (env.trInCents - env.trOutCents) !== 0
-          ? `${formatEur(env.addedCents)} (${(env.trInCents - env.trOutCents) > 0 ? "+" : ""}${formatEur(env.trInCents - env.trOutCents)} transf.)`
-          : formatEur(env.addedCents);
 
         card.innerHTML = `
           <div class="envelope-top">
@@ -1257,7 +1372,7 @@
             </div>
           </div>
           <div class="cap-row">
-            <span>${cap > 0 ? `Dépensé ce mois : ${formatEur(env.spentCents)} / Plafond ${formatEur(cap)}` : "Plafond mensuel : aucun"}</span>
+            <span>${cap > 0 ? `Dépensé : ${formatEur(shownEnvSpent)} / Plafond ${formatEur(cap)}` : "Plafond mensuel : aucun"}</span>
             <div class="cap-input-wrap">
               <label for="cap-${env.id}">Plafond €</label>
               <input id="cap-${env.id}" type="number" step="0.01" min="0" value="${(cap / 100).toFixed(2)}" />
@@ -1266,8 +1381,8 @@
           ${cap > 0 ? `<div class="progress-track"><div class="progress-fill ${fillClass}" style="width: ${pct}%;"></div></div>` : ""}
           <div class="envelope-breakdown">
             <div><span>Report mois préc.</span><strong>${formatEur(env.carryoverCents)}</strong></div>
-            <div><span>Ajouté ce mois</span><strong>+ ${netAddLabel}</strong></div>
-            <div><span>Dépensé ce mois</span><strong>- ${formatEur(env.spentCents)}</strong></div>
+            <div><span>Ajouté ce mois</span><strong>+ ${formatEur(shownAdded)}</strong></div>
+            <div><span>Dépensé ce mois</span><strong>- ${formatEur(shownEnvSpent)}</strong></div>
           </div>
         `;
 
@@ -1296,14 +1411,10 @@
         allocBtn.addEventListener("click", () => {
           const addCents = Math.max(0, toCents(allocInput.value));
           if (addCents <= 0) return;
-          const currentSnap = computeTimeline()[ym];
-          if (addCents > currentSnap.toAssignCents) {
-            alert(`Montant supérieur au reste à répartir ce mois-ci (${formatEur(Math.max(0, currentSnap.toAssignCents))}).`);
+          const currentViewSnap = (isFuturePreview ? computeTimeline(true) : computeTimeline(false))[ym];
+          if (addCents > currentViewSnap.toAssignCents) {
+            alert(`Montant supérieur au reste à répartir sur ce mois (${formatEur(Math.max(0, currentViewSnap.toAssignCents))}).`);
             return;
-          }
-          if (cap > 0 && (env.addedCents + addCents) > cap) {
-            const ok = confirm(`Cet ajout porte l'allocation du mois à ${formatEur(env.addedCents + addCents)}, au-dessus du plafond fixé (${formatEur(cap)}). Continuer ?`);
-            if (!ok) return;
           }
           m.envelopeAllocations[env.id] = (m.envelopeAllocations[env.id] || 0) + addCents;
           allocInput.value = "";
@@ -1344,19 +1455,36 @@
         envList.appendChild(card);
       });
 
-      // Vue annuelle
+      // Vue annuelle : Gagné vs Dépensé + statut clair
       const tbody = document.getElementById("yearOverviewBody");
       tbody.innerHTML = "";
       MONTH_KEYS.forEach((k) => {
-        const s = timeline[k];
+        const p = plannedTimeline[k];
+        const unlockedK = isMonthUnlocked(k, realCurrentMonth);
+        const net = p.plannedNetMonthCents;
+
+        let pillClass = "even";
+        let pillText = "Équilibre (0,00 €)";
+
+        if (!unlockedK && p.plannedIncomeCents === 0 && p.plannedOutflowCents === 0) {
+          pillClass = "locked";
+          pillText = "À venir";
+        } else if (net > 0) {
+          pillClass = "surplus";
+          pillText = `+${formatEur(net)} gagné`;
+        } else if (net < 0) {
+          pillClass = "deficit";
+          pillText = `${formatEur(net)} en trop`;
+        }
+
         const tr = document.createElement("tr");
         if (k === ym) tr.classList.add("active-month-row");
         tr.style.cursor = "pointer";
         tr.innerHTML = `
           <td>${escapeHtml(formatMonthLabel(k))}</td>
-          <td>${formatEur(s.incomeCents)}</td>
-          <td>${formatEur(s.fixedCents + s.spentCents)}</td>
-          <td>${formatEur(s.totalInEnvelopesEnd)}</td>
+          <td>${formatEur(p.plannedIncomeCents)}</td>
+          <td>${formatEur(p.plannedOutflowCents)}</td>
+          <td><span class="balance-pill ${pillClass}">${escapeHtml(pillText)}</span></td>
         `;
         tr.addEventListener("click", () => {
           state.activeMonth = k;
@@ -1396,32 +1524,9 @@
       }
     });
 
-    document.getElementById("newMonthBtn").addEventListener("click", () => {
-      const idx = MONTH_KEYS.indexOf(state.activeMonth);
-      if (idx >= MONTH_KEYS.length - 1) {
-        alert("Tu es déjà au dernier mois configuré.");
-        return;
-      }
-      const currentM = state.months[state.activeMonth];
-      const nextKey = MONTH_KEYS[idx + 1];
-      const nextM = state.months[nextKey];
-
-      nextM.regularIncomes = currentM.regularIncomes.map((r, i) => ({
-        id: "reg-" + (i + 1),
-        name: r.name,
-        amountCents: nextM.regularIncomes[i]?.amountCents || r.amountCents
-      }));
-      if (nextM.fixedExpenses.length === 0 && currentM.fixedExpenses.length > 0) {
-        nextM.fixedExpenses = currentM.fixedExpenses.map((f, i) => ({
-          id: "fix-" + nextKey + "-" + i,
-          label: f.label,
-          amountCents: f.amountCents
-        }));
-      }
-
-      state.activeMonth = nextKey;
+    document.getElementById("jumpTodayMonthBtn").addEventListener("click", () => {
+      state.activeMonth = realCurrentMonth;
       renderAll();
-      switchTab("page-income");
     });
 
     document.getElementById("quickSpendForm").addEventListener("submit", (e) => {
@@ -1460,7 +1565,8 @@
         return;
       }
 
-      const snap = computeTimeline()[state.activeMonth];
+      const isFuture = !isMonthUnlocked(state.activeMonth, realCurrentMonth);
+      const snap = (isFuture ? computeTimeline(true) : computeTimeline(false))[state.activeMonth];
       const fromEnv = snap.envelopes.find((x) => x.id === fromId);
       if (!fromEnv || amtCents > fromEnv.totalCents) {
         alert(`Solde insuffisant dans l'enveloppe source (${formatEur(Math.max(0, fromEnv ? fromEnv.totalCents : 0))}).`);
@@ -1523,9 +1629,10 @@
       const name = nameEl.value.trim();
       if (!name) return;
       const initCents = Math.max(0, toCents(initEl.value));
-      const snap = computeTimeline()[state.activeMonth];
+      const isFuture = !isMonthUnlocked(state.activeMonth, realCurrentMonth);
+      const snap = (isFuture ? computeTimeline(true) : computeTimeline(false))[state.activeMonth];
       if (initCents > snap.toAssignCents) {
-        alert(`Montant supérieur au reste à répartir ce mois-ci (${formatEur(Math.max(0, snap.toAssignCents))}).`);
+        alert(`Montant supérieur au reste à répartir sur ce mois (${formatEur(Math.max(0, snap.toAssignCents))}).`);
         return;
       }
       const newId = "env-" + Date.now();
@@ -1543,7 +1650,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "mon-budget-pastel-v2.json";
+      a.download = "mon-budget-pastel-v4.json";
       a.click();
       URL.revokeObjectURL(url);
     });
