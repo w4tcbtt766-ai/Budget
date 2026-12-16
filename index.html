@@ -2,52 +2,66 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5eff8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Budget Pastel" />
   <title>Mon Budget Pastel</title>
   <style>
     :root {
-      --bg: #faf7f9;
+      --bg-top: #fdf8fb;
+      --bg-bottom: #f2edf7;
       --surface: #ffffff;
-      --surface-soft: #f5eff4;
-      --text: #36303a;
-      --muted: #7b7282;
-      --border: #ebe3ea;
+      --surface-soft: #f6f1f7;
+      --surface-alt: #faf7fb;
+      --text: #342e38;
+      --muted: #786f80;
+      --border: #eae2ec;
 
-      --rose: #f3d5de;
-      --rose-strong: #c97893;
-      --lavender: #e2daf5;
-      --lavender-strong: #7b66b8;
-      --mint: #d6efe5;
-      --mint-strong: #3f8a6e;
-      --peach: #fce3cf;
-      --peach-strong: #b86b35;
-      --sky: #d9eaf7;
-      --sky-strong: #4379a6;
-      --alert-bg: #fde2e4;
-      --alert-text: #a43846;
+      --rose: #f4d6e0;
+      --rose-strong: #b96682;
+      --lavender: #e3dbf7;
+      --lavender-strong: #6e59ad;
+      --mint: #d7f0e6;
+      --mint-strong: #357e63;
+      --peach: #fce3ce;
+      --peach-strong: #ad612c;
+      --sky: #dbeaf8;
+      --sky-strong: #396f9c;
+      --lemon: #fbf0c8;
+      --lemon-strong: #8f741c;
+      --alert-bg: #fde2e5;
+      --alert-text: #9e3140;
 
-      --radius-lg: 20px;
-      --radius-md: 14px;
-      --radius-sm: 10px;
-      --shadow: 0 8px 24px rgba(96, 76, 107, 0.06);
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --shadow: 0 8px 24px rgba(88, 69, 102, 0.06);
     }
 
     * {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      overscroll-behavior-y: none;
     }
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: linear-gradient(180deg, #fdf8fa 0%, #f4eff8 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
       color: var(--text);
       line-height: 1.45;
-      min-height: 100vh;
-      padding: 16px 14px 48px;
+      min-height: 100dvh;
+      padding: calc(12px + env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));
     }
 
     .app {
-      max-width: 640px;
+      max-width: 660px;
       margin: 0 auto;
     }
 
@@ -55,21 +69,21 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: 1.35rem;
+      font-size: 1.28rem;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
 
     .brand p {
       margin: 2px 0 0;
-      font-size: 0.82rem;
+      font-size: 0.76rem;
       color: var(--muted);
     }
 
@@ -77,7 +91,7 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 8px 14px;
+      padding: 7px 13px;
       box-shadow: var(--shadow);
       display: flex;
       align-items: center;
@@ -85,71 +99,121 @@
     }
 
     .total-pill .dot {
-      width: 10px;
-      height: 10px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: var(--mint-strong);
+      flex-shrink: 0;
     }
 
     .total-pill .label {
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       color: var(--muted);
       display: block;
       line-height: 1.1;
     }
 
     .total-pill .value {
-      font-size: 0.98rem;
+      font-size: 0.95rem;
       font-weight: 700;
-      color: var(--text);
     }
 
-    .summary-grid {
+    .month-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .month-label {
+      font-weight: 700;
+      font-size: 0.95rem;
+      min-width: 138px;
+      text-align: center;
+      text-transform: capitalize;
+    }
+
+    .month-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip-status {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--mint);
+      color: var(--mint-strong);
+    }
+
+    .kpi-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
 
-    @media (max-width: 520px) {
-      .summary-grid {
+    @media (max-width: 540px) {
+      .kpi-grid {
         grid-template-columns: 1fr;
       }
     }
 
-    .stat-card {
+    .kpi-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 12px 14px;
+      padding: 12px 13px;
       box-shadow: var(--shadow);
     }
 
-    .stat-card.mint { background: #f2fbf7; border-color: #d6efe5; }
-    .stat-card.lavender { background: #f7f4fd; border-color: #e2daf5; }
-    .stat-card.peach { background: #fff8f2; border-color: #fce3cf; }
+    .kpi-card.mint { background: #f2fbf7; border-color: #d7f0e6; }
+    .kpi-card.lavender { background: #f7f4fd; border-color: #e3dbf7; }
+    .kpi-card.peach { background: #fff8f2; border-color: #fce3ce; }
 
-    .stat-label {
-      font-size: 0.76rem;
+    .kpi-label {
+      font-size: 0.74rem;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
 
-    .stat-value {
-      font-size: 1.15rem;
+    .kpi-value {
+      font-size: 1.12rem;
       font-weight: 700;
     }
 
-    .stat-value.negative {
-      color: var(--alert-text);
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .negative {
+      color: var(--alert-text) !important;
     }
 
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 16px;
-      margin-bottom: 14px;
+      padding: 15px;
+      margin-bottom: 12px;
       box-shadow: var(--shadow);
     }
 
@@ -158,16 +222,14 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
     }
 
     .card-title {
       margin: 0;
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
 
     .badge {
@@ -183,6 +245,7 @@
     .badge.peach { background: var(--peach); color: var(--peach-strong); }
     .badge.rose { background: var(--rose); color: var(--rose-strong); }
     .badge.sky { background: var(--sky); color: var(--sky-strong); }
+    .badge.lemon { background: var(--lemon); color: var(--lemon-strong); }
 
     .grid-2 {
       display: grid;
@@ -190,7 +253,7 @@
       gap: 10px;
     }
 
-    @media (max-width: 520px) {
+    @media (max-width: 540px) {
       .grid-2 {
         grid-template-columns: 1fr;
       }
@@ -206,7 +269,7 @@
       width: 100%;
       border: 1px solid transparent;
       background: transparent;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--muted);
       padding: 2px 4px;
@@ -238,7 +301,7 @@
       color: var(--text);
       border-radius: var(--radius-sm);
       padding: 8px 10px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
 
     input:focus,
@@ -246,6 +309,56 @@
       outline: 2px solid var(--lavender);
       border-color: var(--lavender-strong);
     }
+
+    .inline-form {
+      display: grid;
+      grid-template-columns: 1.4fr 0.9fr auto;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .tx-form {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 0.9fr auto;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .transfer-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr 0.8fr auto;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 540px) {
+      .inline-form,
+      .tx-form,
+      .transfer-form {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    button {
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary { background: var(--lavender); color: var(--lavender-strong); }
+    .btn-mint { background: var(--mint); color: var(--mint-strong); }
+    .btn-peach { background: var(--peach); color: var(--peach-strong); }
+    .btn-rose { background: var(--rose); color: var(--rose-strong); }
+    .btn-sky { background: var(--sky); color: var(--sky-strong); }
+    .btn-ghost { background: var(--surface-soft); color: var(--muted); padding: 6px 9px; font-size: 0.78rem; }
 
     .row-item {
       display: flex;
@@ -262,101 +375,111 @@
       margin-bottom: 0;
     }
 
-    .row-main {
-      flex: 1;
-      min-width: 0;
-    }
-
     .row-title {
       font-size: 0.9rem;
       font-weight: 600;
     }
 
+    .row-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
     .row-amount {
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       white-space: nowrap;
-    }
-
-    .inline-form {
-      display: grid;
-      grid-template-columns: 1.4fr 0.9fr auto;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    @media (max-width: 520px) {
-      .inline-form {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    button {
-      border: none;
-      border-radius: var(--radius-sm);
-      padding: 9px 12px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.08s ease, opacity 0.15s ease;
-    }
-
-    button:active {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background: var(--lavender);
-      color: var(--lavender-strong);
-    }
-
-    .btn-mint {
-      background: var(--mint);
-      color: var(--mint-strong);
-    }
-
-    .btn-peach {
-      background: var(--peach);
-      color: var(--peach-strong);
-    }
-
-    .btn-rose {
-      background: var(--rose);
-      color: var(--rose-strong);
-    }
-
-    .btn-ghost {
-      background: var(--surface-soft);
-      color: var(--muted);
-      padding: 6px 9px;
-      font-size: 0.78rem;
     }
 
     .envelope-card {
       border: 1px solid var(--border);
-      background: #fffdfd;
+      background: var(--surface-alt);
       border-radius: var(--radius-md);
-      padding: 12px;
+      padding: 13px;
       margin-bottom: 10px;
     }
 
     .envelope-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       flex-wrap: wrap;
     }
 
     .envelope-name {
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.96rem;
     }
 
-    .envelope-meta {
-      font-size: 0.8rem;
+    .cap-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
       color: var(--muted);
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .cap-input-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cap-input-wrap input {
+      width: 96px;
+      padding: 4px 7px;
+      font-size: 0.78rem;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #ece5ef;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--mint-strong);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .progress-fill.near {
+      background: var(--peach-strong);
+    }
+
+    .progress-fill.over {
+      background: var(--alert-text);
+    }
+
+    .envelope-breakdown {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      font-size: 0.75rem;
+      margin-bottom: 8px;
+    }
+
+    .envelope-breakdown span {
+      display: block;
+      color: var(--muted);
+    }
+
+    .envelope-breakdown strong {
+      font-size: 0.84rem;
+      color: var(--text);
     }
 
     .envelope-actions {
@@ -364,10 +487,9 @@
       grid-template-columns: 1fr auto 1fr auto;
       gap: 6px;
       align-items: center;
-      margin-top: 8px;
     }
 
-    @media (max-width: 520px) {
+    @media (max-width: 540px) {
       .envelope-actions {
         grid-template-columns: 1fr auto;
       }
@@ -378,10 +500,100 @@
       color: var(--alert-text);
       border-radius: var(--radius-sm);
       padding: 10px 12px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       font-weight: 600;
       margin-bottom: 12px;
       display: none;
+    }
+
+    .muted-note {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 14px 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: var(--surface-soft);
+      border-radius: var(--radius-sm);
+    }
+
+    .year-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .year-table th,
+    .year-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .year-table th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.74rem;
+    }
+
+    .year-table tr.active-month-row {
+      background: #f7f4fd;
+      font-weight: 600;
+    }
+
+    .tab-page {
+      display: none;
+    }
+
+    .tab-page.active {
+      display: block;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+      z-index: 40;
+    }
+
+    .bottom-nav-inner {
+      max-width: 660px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .nav-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 4px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .nav-btn.active {
+      background: var(--lavender);
+      color: var(--lavender-strong);
+    }
+
+    .nav-icon {
+      font-size: 1rem;
+      line-height: 1;
     }
 
     .footer-tools {
@@ -389,13 +601,17 @@
       gap: 8px;
       flex-wrap: wrap;
       justify-content: space-between;
-      margin-top: 16px;
+      margin-top: 12px;
     }
 
-    .muted-note {
+    .install-tip {
+      background: #f7f4fd;
+      border: 1px solid var(--lavender);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
       font-size: 0.78rem;
-      color: var(--muted);
-      margin-top: 8px;
+      color: var(--text);
+      margin-top: 10px;
     }
   </style>
 </head>
@@ -404,128 +620,274 @@
     <div class="topbar">
       <div class="brand">
         <h1>Mes Enveloppes</h1>
-        <p>Sauvegarde locale automatique • Sans connexion bancaire</p>
+        <p>Multi-mois • Enveloppes cumulatives • Local</p>
       </div>
-      <div class="total-pill" title="Total réel : épargne de départ + revenus du mois">
+      <div class="total-pill" title="Solde réel disponible">
         <span class="dot"></span>
         <div>
-          <span class="label">Total réel</span>
-          <span class="value" id="realTotalDisplay">0,00 €</span>
+          <span class="label">Solde réel disponible</span>
+          <span class="value" id="realBalanceDisplay">0,00 €</span>
         </div>
+      </div>
+    </div>
+
+    <div class="month-bar">
+      <div class="month-nav">
+        <button type="button" class="btn-ghost" id="prevMonthBtn" title="Mois précédent">◀</button>
+        <div class="month-label" id="currentMonthLabel">Décembre 2026</div>
+        <button type="button" class="btn-ghost" id="nextMonthBtn" title="Mois suivant">▶</button>
+      </div>
+      <div class="month-actions">
+        <span class="chip-status" id="carryoverBadge">Report env. : 0,00 €</span>
+        <button type="button" class="btn-primary" id="newMonthBtn" style="padding: 6px 10px; font-size: 0.76rem;">
+          Mois suivant
+        </button>
       </div>
     </div>
 
     <div id="overLimitAlert" class="alert-banner"></div>
 
-    <div class="summary-grid">
-      <div class="stat-card mint">
-        <div class="stat-label">Solde après charges fixes</div>
-        <div class="stat-value" id="afterFixedDisplay">0,00 €</div>
+    <!-- ONGLET 1 : JOUR -->
+    <div class="tab-page active" id="page-today">
+      <div class="kpi-grid">
+        <div class="kpi-card mint">
+          <div class="kpi-label">Reste à répartir</div>
+          <div class="kpi-value" id="toAssignDisplay">0,00 €</div>
+          <div class="kpi-sub" id="afterFixedSub">Après charges fixes</div>
+        </div>
+        <div class="kpi-card lavender">
+          <div class="kpi-label">Total enveloppes</div>
+          <div class="kpi-value" id="totalEnvelopesDisplay">0,00 €</div>
+          <div class="kpi-sub">Cumul report + ajouts - dépenses</div>
+        </div>
+        <div class="kpi-card peach">
+          <div class="kpi-label">Dépensé ce mois</div>
+          <div class="kpi-value" id="spentThisMonthDisplay">0,00 €</div>
+          <div class="kpi-sub" id="fixedThisMonthSub">Charges fixes : 0,00 €</div>
+        </div>
       </div>
-      <div class="stat-card lavender">
-        <div class="stat-label">Reste à répartir</div>
-        <div class="stat-value" id="toAssignDisplay">0,00 €</div>
-      </div>
-      <div class="stat-card peach">
-        <div class="stat-label">Dans les enveloppes</div>
-        <div class="stat-value" id="inEnvelopesDisplay">0,00 €</div>
-      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Dépense du jour</h2>
+          <span class="badge rose">Quotidien</span>
+        </div>
+        <form class="tx-form" id="quickSpendForm">
+          <select id="quickSpendEnvelope" required></select>
+          <input type="text" id="quickSpendNote" placeholder="Ex. Courses, café, bus" />
+          <input type="number" id="quickSpendAmount" step="0.01" min="0.01" placeholder="Montant €" required />
+          <button type="submit" class="btn-rose">Dépenser</button>
+        </form>
+        <p class="muted-note">
+          Déduit immédiatement le montant de l'enveloppe choisie et l'ajoute au journal du mois.
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Journal du mois</h2>
+          <span class="badge sky" id="txCountBadge">0 opération</span>
+        </div>
+        <div id="monthTransactionsList"></div>
+      </section>
     </div>
 
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">Épargne déjà de côté</h2>
-        <span class="badge sky">Base</span>
-      </div>
-      <label class="fixed-label" for="initialSavingsInput">Ce que tu avais déjà de côté (inclus dans ton solde)</label>
-      <input type="number" id="initialSavingsInput" step="0.01" min="0" placeholder="0.00" />
-    </section>
+    <!-- ONGLET 2 : ENTRÉES -->
+    <div class="tab-page" id="page-income">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Épargne de départ</h2>
+          <span class="badge sky">Base</span>
+        </div>
+        <label class="fixed-label" for="initialSavingsInput">Ce que tu avais déjà de côté au démarrage</label>
+        <input type="number" id="initialSavingsInput" step="0.01" min="0" placeholder="0.00" />
+      </section>
 
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">Revenus mensuels</h2>
-        <span class="badge mint">Entrées</span>
-      </div>
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Revenus du mois</h2>
+          <span class="badge mint">Actualisé / mois</span>
+        </div>
 
-      <div class="grid-2" id="regularIncomesContainer"></div>
+        <div class="grid-2" id="regularIncomesContainer"></div>
 
-      <div class="field-box" style="margin-top: 10px; background: #f2fbf7;">
-        <label class="fixed-label" for="variableSalaryInput">Salaire du mois (à actualiser chaque mois)</label>
-        <input type="number" id="variableSalaryInput" step="0.01" min="0" placeholder="0.00" />
-      </div>
+        <div class="field-box" style="margin-top: 10px; background: #f2fbf7;">
+          <label class="fixed-label" for="variableSalaryInput">Salaire du mois (à actualiser chaque mois)</label>
+          <input type="number" id="variableSalaryInput" step="0.01" min="0" placeholder="0.00" />
+        </div>
 
-      <div style="margin-top: 14px;">
-        <div class="fixed-label">Autres revenus ponctuels (babysitting, extras…)</div>
-        <div id="otherIncomesList"></div>
-        <form class="inline-form" id="addOtherIncomeForm">
-          <input type="text" id="otherIncomeLabel" placeholder="Ex. Babysitting" required />
-          <input type="number" id="otherIncomeAmount" step="0.01" min="0.01" placeholder="Montant €" required />
-          <button type="submit" class="btn-mint">+ Ajouter</button>
+        <div style="margin-top: 14px;">
+          <div class="fixed-label">Autres revenus du mois (babysitting, extras, Crous…)</div>
+          <div id="otherIncomesList"></div>
+          <form class="inline-form" id="addOtherIncomeForm">
+            <input type="text" id="otherIncomeLabel" placeholder="Ex. Babysitting, Rappel Crous" required />
+            <input type="number" id="otherIncomeAmount" step="0.01" min="0.01" placeholder="Montant €" required />
+            <button type="submit" class="btn-mint">+ Ajouter</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Charges fixes du mois</h2>
+          <span class="badge peach">Déduites auto</span>
+        </div>
+        <div id="fixedExpensesList"></div>
+        <form class="inline-form" id="addFixedExpenseForm">
+          <input type="text" id="fixedExpenseLabel" placeholder="Ex. Loyer, forfait, électricité" required />
+          <input type="number" id="fixedExpenseAmount" step="0.01" min="0.01" placeholder="Montant €" required />
+          <button type="submit" class="btn-peach">+ Charge</button>
         </form>
-      </div>
-    </section>
+      </section>
+    </div>
 
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">Charges fixes du mois</h2>
-        <span class="badge peach">Déduites auto</span>
-      </div>
-      <p class="muted-note" style="margin-top: 0; margin-bottom: 10px;">
-        Déduites automatiquement de ton solde avant répartition dans les enveloppes.
-      </p>
-      <div id="fixedExpensesList"></div>
-      <form class="inline-form" id="addFixedExpenseForm">
-        <input type="text" id="fixedExpenseLabel" placeholder="Ex. Loyer, forfait, assurance" required />
-        <input type="number" id="fixedExpenseAmount" step="0.01" min="0.01" placeholder="Montant €" required />
-        <button type="submit" class="btn-peach">+ Charge</button>
-      </form>
-    </section>
+    <!-- ONGLET 3 : ENVELOPPES -->
+    <div class="tab-page" id="page-envelopes">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Transfert entre enveloppes</h2>
+          <span class="badge sky">Équilibrage</span>
+        </div>
+        <form class="transfer-form" id="transferEnvelopeForm">
+          <select id="transferFromSelect" required></select>
+          <select id="transferToSelect" required></select>
+          <input type="number" id="transferAmountInput" step="0.01" min="0.01" placeholder="Montant €" required />
+          <button type="submit" class="btn-sky">Transférer</button>
+        </form>
+        <p class="muted-note">
+          Déplace un montant directement d'une enveloppe vers une autre sans toucher au reste à répartir global.
+        </p>
+      </section>
 
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">Enveloppes</h2>
-        <span class="badge rose">Répartition</span>
-      </div>
-      <div id="envelopesList"></div>
-      <form class="inline-form" id="addEnvelopeForm" style="margin-top: 12px;">
-        <input type="text" id="newEnvelopeName" placeholder="Nouvelle enveloppe (ex. Courses, Vacances)" required />
-        <input type="number" id="newEnvelopeInitial" step="0.01" min="0" placeholder="Allouer €" />
-        <button type="submit" class="btn-primary">+ Enveloppe</button>
-      </form>
-      <p class="muted-note">
-        Chaque euro alloué à une enveloppe diminue « Reste à répartir ». Tu peux aussi enregistrer une dépense directement sur une enveloppe.
-      </p>
-    </section>
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Enveloppes cumulatives</h2>
+          <span class="badge lavender" id="toAssignPill">Reste à répartir : 0,00 €</span>
+        </div>
+        <p class="muted-note" style="margin-top: 0; margin-bottom: 12px;">
+          Chaque enveloppe garde le report du mois précédent, additionne ce que tu ajoutes ce mois-ci et soustrait les dépenses. Tu peux aussi fixer un plafond mensuel (0 = sans plafond).
+        </p>
 
-    <div class="footer-tools">
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <button type="button" class="btn-ghost" id="exportBtn">Exporter JSON</button>
-        <button type="button" class="btn-ghost" id="importBtn">Importer JSON</button>
-        <input type="file" id="importFileInput" accept=".json" style="display: none;" />
-      </div>
-      <button type="button" class="btn-ghost" id="resetBtn">Réinitialiser</button>
+        <div id="envelopesList"></div>
+
+        <form class="inline-form" id="addEnvelopeForm" style="margin-top: 12px;">
+          <input type="text" id="newEnvelopeName" placeholder="Nouvelle enveloppe (ex. Voyage)" required />
+          <input type="number" id="newEnvelopeInitial" step="0.01" min="0" placeholder="Allouer €" />
+          <button type="submit" class="btn-primary">+ Enveloppe</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- ONGLET 4 : MOIS & BACKUP -->
+    <div class="tab-page" id="page-year">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Suivi sur l'année</h2>
+          <span class="badge lemon">Déc 2026 → Nov 2027</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="year-table">
+            <thead>
+              <tr>
+                <th>Mois</th>
+                <th>Revenus</th>
+                <th>Charges + Dép.</th>
+                <th>Enveloppes</th>
+              </tr>
+            </thead>
+            <tbody id="yearOverviewBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Mode app & sauvegarde</h2>
+          <span class="badge sky">100 % privé</span>
+        </div>
+        <p class="muted-note" style="margin-top: 0;">
+          Données enregistrées uniquement dans le navigateur de ton téléphone.
+        </p>
+        <div class="install-tip">
+          <strong>Pour ne plus voir la barre Safari :</strong> ouvre le lien sur ton téléphone, appuie sur <strong>Partager → Sur l'écran d'accueil</strong>, puis ouvre l'icône créée : elle s'ouvre en plein écran comme une vraie app.
+        </div>
+        <div class="footer-tools">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-sky" id="exportBtn">Exporter JSON</button>
+            <button type="button" class="btn-ghost" id="importBtn">Importer JSON</button>
+            <input type="file" id="importFileInput" accept=".json" style="display: none;" />
+          </div>
+          <button type="button" class="btn-ghost" id="resetBtn">Réinitialiser tout</button>
+        </div>
+      </section>
     </div>
   </div>
 
+  <nav class="bottom-nav" aria-label="Navigation principale">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-btn active" data-tab="page-today">
+        <span class="nav-icon">✨</span>
+        <span>Jour</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="page-income">
+        <span class="nav-icon">💶</span>
+        <span>Entrées</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="page-envelopes">
+        <span class="nav-icon">✉️</span>
+        <span>Enveloppes</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="page-year">
+        <span class="nav-icon">📅</span>
+        <span>Mois & Backup</span>
+      </button>
+    </div>
+  </nav>
+
   <script>
-    const STORAGE_KEY = "pastel_budget_app_v1";
+    const STORAGE_KEY = "pastel_budget_multimonth_v2";
+
+    const MONTH_KEYS = [
+      "2026-12", "2027-01", "2027-02", "2027-03",
+      "2027-04", "2027-05", "2027-06", "2027-07",
+      "2027-08", "2027-09", "2027-10", "2027-11"
+    ];
+
+    function formatMonthLabel(ym) {
+      const [y, m] = ym.split("-").map(Number);
+      const d = new Date(y, m - 1, 1);
+      return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+    }
+
+    function createEmptyMonth(ym) {
+      return {
+        monthKey: ym,
+        regularIncomes: [
+          { id: "reg-1", name: "APL", amountCents: 0 },
+          { id: "reg-2", name: "Bourse", amountCents: 0 },
+          { id: "reg-3", name: "Revenu régulier 3", amountCents: 0 },
+          { id: "reg-4", name: "Revenu régulier 4", amountCents: 0 }
+        ],
+        variableSalaryCents: 0,
+        otherIncomes: [],
+        fixedExpenses: [],
+        envelopeAllocations: {},
+        envelopeTransfersIn: {},
+        envelopeTransfersOut: {},
+        transactions: []
+      };
+    }
 
     const defaultState = {
+      activeMonth: "2026-12",
+      activeTab: "page-today",
       initialSavingsCents: 0,
-      regularIncomes: [
-        { id: "reg-1", name: "APL", amountCents: 0 },
-        { id: "reg-2", name: "Bourse", amountCents: 0 },
-        { id: "reg-3", name: "Revenu régulier 3", amountCents: 0 },
-        { id: "reg-4", name: "Revenu régulier 4", amountCents: 0 }
+      envelopeDefinitions: [
+        { id: "env-courses", name: "Courses", monthlyCapCents: 0 },
+        { id: "env-vie", name: "Vie quotidienne", monthlyCapCents: 0 },
+        { id: "env-epargne", name: "Épargne / Projets", monthlyCapCents: 0 }
       ],
-      variableSalaryCents: 0,
-      otherIncomes: [],
-      fixedExpenses: [],
-      envelopes: [
-        { id: "env-1", name: "Courses", allocatedCents: 0, spentCents: 0 },
-        { id: "env-2", name: "Vie quotidienne", allocatedCents: 0, spentCents: 0 },
-        { id: "env-3", name: "Épargne / Projets", allocatedCents: 0, spentCents: 0 }
-      ]
+      months: Object.fromEntries(MONTH_KEYS.map((k) => [k, createEmptyMonth(k)]))
     };
 
     function toCents(val) {
@@ -546,15 +908,36 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
+        const mergedMonths = {};
+        for (const k of MONTH_KEYS) {
+          mergedMonths[k] = {
+            ...createEmptyMonth(k),
+            ...(parsed.months?.[k] || {})
+          };
+          if (!Array.isArray(mergedMonths[k].regularIncomes) || mergedMonths[k].regularIncomes.length !== 4) {
+            mergedMonths[k].regularIncomes = createEmptyMonth(k).regularIncomes;
+          }
+          mergedMonths[k].otherIncomes = Array.isArray(mergedMonths[k].otherIncomes) ? mergedMonths[k].otherIncomes : [];
+          mergedMonths[k].fixedExpenses = Array.isArray(mergedMonths[k].fixedExpenses) ? mergedMonths[k].fixedExpenses : [];
+          mergedMonths[k].transactions = Array.isArray(mergedMonths[k].transactions) ? mergedMonths[k].transactions : [];
+          mergedMonths[k].envelopeAllocations = mergedMonths[k].envelopeAllocations || {};
+          mergedMonths[k].envelopeTransfersIn = mergedMonths[k].envelopeTransfersIn || {};
+          mergedMonths[k].envelopeTransfersOut = mergedMonths[k].envelopeTransfersOut || {};
+        }
+        const defs = Array.isArray(parsed.envelopeDefinitions) && parsed.envelopeDefinitions.length > 0
+          ? parsed.envelopeDefinitions.map((d) => ({
+              id: d.id,
+              name: d.name,
+              monthlyCapCents: d.monthlyCapCents || 0
+            }))
+          : structuredClone(defaultState.envelopeDefinitions);
+
         return {
           ...structuredClone(defaultState),
           ...parsed,
-          regularIncomes: Array.isArray(parsed.regularIncomes) && parsed.regularIncomes.length === 4
-            ? parsed.regularIncomes
-            : structuredClone(defaultState.regularIncomes),
-          otherIncomes: Array.isArray(parsed.otherIncomes) ? parsed.otherIncomes : [],
-          fixedExpenses: Array.isArray(parsed.fixedExpenses) ? parsed.fixedExpenses : [],
-          envelopes: Array.isArray(parsed.envelopes) ? parsed.envelopes : []
+          activeMonth: MONTH_KEYS.includes(parsed.activeMonth) ? parsed.activeMonth : "2026-12",
+          envelopeDefinitions: defs,
+          months: mergedMonths
         };
       } catch {
         return structuredClone(defaultState);
@@ -567,56 +950,213 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    function computeTotals() {
-      const regularTotal = state.regularIncomes.reduce((acc, r) => acc + (r.amountCents || 0), 0);
-      const otherTotal = state.otherIncomes.reduce((acc, o) => acc + (o.amountCents || 0), 0);
-      const totalIncome = regularTotal + (state.variableSalaryCents || 0) + otherTotal;
+    function getMonthIncomeCents(m) {
+      const reg = (m.regularIncomes || []).reduce((s, x) => s + (x.amountCents || 0), 0);
+      const oth = (m.otherIncomes || []).reduce((s, x) => s + (x.amountCents || 0), 0);
+      return reg + (m.variableSalaryCents || 0) + oth;
+    }
 
-      const realTotal = (state.initialSavingsCents || 0) + totalIncome;
-      const fixedTotal = state.fixedExpenses.reduce((acc, f) => acc + (f.amountCents || 0), 0);
-      const afterFixed = realTotal - fixedTotal;
+    function getMonthFixedCents(m) {
+      return (m.fixedExpenses || []).reduce((s, x) => s + (x.amountCents || 0), 0);
+    }
 
-      const allocatedTotal = state.envelopes.reduce((acc, e) => acc + (e.allocatedCents || 0), 0);
-      const toAssign = afterFixed - allocatedTotal;
+    function getMonthSpentCents(m) {
+      return (m.transactions || []).reduce((s, t) => s + (t.amountCents || 0), 0);
+    }
 
-      return {
-        realTotal,
-        fixedTotal,
-        afterFixed,
-        allocatedTotal,
-        toAssign
-      };
+    function computeTimeline() {
+      const envCarryMap = {};
+      for (const env of state.envelopeDefinitions) {
+        envCarryMap[env.id] = 0;
+      }
+
+      let runningCashCents = state.initialSavingsCents || 0;
+      const timeline = {};
+
+      MONTH_KEYS.forEach((ym, index) => {
+        const m = state.months[ym];
+        const prevCarryCash = index === 0 ? (state.initialSavingsCents || 0) : runningCashCents;
+
+        const incomeCents = getMonthIncomeCents(m);
+        const fixedCents = getMonthFixedCents(m);
+        const spentCents = getMonthSpentCents(m);
+        const availablePoolCents = prevCarryCash + incomeCents - fixedCents;
+
+        const envelopesState = state.envelopeDefinitions.map((env) => {
+          const carryoverCents = envCarryMap[env.id] || 0;
+          const addedCents = m.envelopeAllocations?.[env.id] || 0;
+          const trInCents = m.envelopeTransfersIn?.[env.id] || 0;
+          const trOutCents = m.envelopeTransfersOut?.[env.id] || 0;
+          const envSpentCents = (m.transactions || [])
+            .filter((t) => t.envId === env.id)
+            .reduce((s, t) => s + (t.amountCents || 0), 0);
+
+          const netAddedThisMonth = addedCents + trInCents - trOutCents;
+          const totalCents = carryoverCents + netAddedThisMonth - envSpentCents;
+          const capCents = env.monthlyCapCents || 0;
+
+          return {
+            id: env.id,
+            name: env.name,
+            monthlyCapCents: capCents,
+            carryoverCents,
+            addedCents,
+            trInCents,
+            trOutCents,
+            netAddedThisMonth,
+            spentCents: envSpentCents,
+            totalCents
+          };
+        });
+
+        const totalAddedThisMonth = envelopesState.reduce((s, e) => s + e.addedCents, 0);
+        const totalInEnvelopesEnd = envelopesState.reduce((s, e) => s + e.totalCents, 0);
+        const toAssignCents = availablePoolCents - totalAddedThisMonth;
+        const realBalanceCents = availablePoolCents - totalAddedThisMonth - spentCents;
+
+        timeline[ym] = {
+          monthKey: ym,
+          prevCarryCash,
+          incomeCents,
+          fixedCents,
+          spentCents,
+          availablePoolCents,
+          totalAddedThisMonth,
+          totalInEnvelopesEnd,
+          toAssignCents,
+          realBalanceCents,
+          envelopes: envelopesState
+        };
+
+        for (const e of envelopesState) {
+          envCarryMap[e.id] = e.totalCents;
+        }
+        runningCashCents = availablePoolCents - totalAddedThisMonth - spentCents;
+      });
+
+      return timeline;
+    }
+
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      saveState();
+      document.querySelectorAll(".tab-page").forEach((el) => {
+        el.classList.toggle("active", el.id === tabId);
+      });
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tabId);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function renderAll() {
       saveState();
-      const totals = computeTotals();
+      const timeline = computeTimeline();
+      const ym = state.activeMonth;
+      const m = state.months[ym];
+      const snap = timeline[ym];
 
-      document.getElementById("realTotalDisplay").textContent = formatEur(totals.realTotal);
-      const afterFixedEl = document.getElementById("afterFixedDisplay");
-      afterFixedEl.textContent = formatEur(totals.afterFixed);
-      afterFixedEl.classList.toggle("negative", totals.afterFixed < 0);
+      document.getElementById("currentMonthLabel").textContent = formatMonthLabel(ym);
+      const totalEnvCarry = snap.envelopes.reduce((s, e) => s + e.carryoverCents, 0);
+      document.getElementById("carryoverBadge").textContent = `Report env. : ${formatEur(totalEnvCarry)}`;
 
-      const toAssignEl = document.getElementById("toAssignDisplay");
-      toAssignEl.textContent = formatEur(totals.toAssign);
-      toAssignEl.classList.toggle("negative", totals.toAssign < 0);
-
-      document.getElementById("inEnvelopesDisplay").textContent = formatEur(totals.allocatedTotal);
+      const realBalEl = document.getElementById("realBalanceDisplay");
+      realBalEl.textContent = formatEur(snap.realBalanceCents);
+      realBalEl.classList.toggle("negative", snap.realBalanceCents < 0);
 
       const alertEl = document.getElementById("overLimitAlert");
-      if (totals.toAssign < 0) {
+      if (snap.toAssignCents < 0) {
         alertEl.style.display = "block";
-        alertEl.textContent = `Attention : tu as alloué ${formatEur(Math.abs(totals.toAssign))} de plus que ton solde disponible après charges fixes.`;
+        alertEl.textContent = `Attention : tu as alloué ${formatEur(Math.abs(snap.toAssignCents))} de plus que ton solde disponible après charges fixes ce mois-ci.`;
       } else {
         alertEl.style.display = "none";
       }
 
+      const toAssignEl = document.getElementById("toAssignDisplay");
+      toAssignEl.textContent = formatEur(snap.toAssignCents);
+      toAssignEl.classList.toggle("negative", snap.toAssignCents < 0);
+      document.getElementById("afterFixedSub").textContent = `Dispo après fixes : ${formatEur(snap.availablePoolCents)}`;
+      document.getElementById("totalEnvelopesDisplay").textContent = formatEur(snap.totalInEnvelopesEnd);
+      document.getElementById("spentThisMonthDisplay").textContent = formatEur(snap.spentCents);
+      document.getElementById("fixedThisMonthSub").textContent = `Charges fixes : ${formatEur(snap.fixedCents)}`;
+      document.getElementById("toAssignPill").textContent = `Reste à répartir : ${formatEur(snap.toAssignCents)}`;
+
+      // Select dépense rapide
+      const selectEl = document.getElementById("quickSpendEnvelope");
+      const prevQuick = selectEl.value;
+      selectEl.innerHTML = "";
+      snap.envelopes.forEach((env) => {
+        const opt = document.createElement("option");
+        opt.value = env.id;
+        opt.textContent = `${env.name} (${formatEur(env.totalCents)})`;
+        selectEl.appendChild(opt);
+      });
+      if (prevQuick && snap.envelopes.some((e) => e.id === prevQuick)) {
+        selectEl.value = prevQuick;
+      }
+
+      // Selects transfert entre enveloppes
+      const fromSel = document.getElementById("transferFromSelect");
+      const toSel = document.getElementById("transferToSelect");
+      const prevFrom = fromSel.value;
+      const prevTo = toSel.value;
+      fromSel.innerHTML = "";
+      toSel.innerHTML = "";
+      snap.envelopes.forEach((env) => {
+        const o1 = document.createElement("option");
+        o1.value = env.id;
+        o1.textContent = `De : ${env.name} (${formatEur(env.totalCents)})`;
+        fromSel.appendChild(o1);
+
+        const o2 = document.createElement("option");
+        o2.value = env.id;
+        o2.textContent = `Vers : ${env.name} (${formatEur(env.totalCents)})`;
+        toSel.appendChild(o2);
+      });
+      if (prevFrom && snap.envelopes.some((e) => e.id === prevFrom)) fromSel.value = prevFrom;
+      if (prevTo && snap.envelopes.some((e) => e.id === prevTo)) {
+        toSel.value = prevTo;
+      } else if (snap.envelopes.length > 1) {
+        toSel.selectedIndex = 1;
+      }
+
+      // Journal des dépenses
+      const txList = document.getElementById("monthTransactionsList");
+      document.getElementById("txCountBadge").textContent = `${m.transactions.length} opération${m.transactions.length > 1 ? "s" : ""}`;
+      txList.innerHTML = "";
+      if (m.transactions.length === 0) {
+        txList.innerHTML = `<div class="empty-state">Aucune dépense enregistrée sur ${escapeHtml(formatMonthLabel(ym))}.</div>`;
+      } else {
+        [...m.transactions].reverse().forEach((tx) => {
+          const row = document.createElement("div");
+          row.className = "row-item";
+          row.innerHTML = `
+            <div class="row-main">
+              <div class="row-title">${escapeHtml(tx.label || tx.envName)}</div>
+              <div class="row-sub">${escapeHtml(tx.envName)} • ${escapeHtml(tx.date || "")}</div>
+            </div>
+            <div class="row-amount">- ${formatEur(tx.amountCents)}</div>
+          `;
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn-ghost";
+          delBtn.textContent = "✕";
+          delBtn.addEventListener("click", () => {
+            m.transactions = m.transactions.filter((item) => item.id !== tx.id);
+            renderAll();
+          });
+          row.appendChild(delBtn);
+          txList.appendChild(row);
+        });
+      }
+
+      // Entrées
       document.getElementById("initialSavingsInput").value = (state.initialSavingsCents / 100).toFixed(2);
-      document.getElementById("variableSalaryInput").value = (state.variableSalaryCents / 100).toFixed(2);
+      document.getElementById("variableSalaryInput").value = (m.variableSalaryCents / 100).toFixed(2);
 
       const regContainer = document.getElementById("regularIncomesContainer");
       regContainer.innerHTML = "";
-      state.regularIncomes.forEach((item, idx) => {
+      m.regularIncomes.forEach((item, idx) => {
         const box = document.createElement("div");
         box.className = "field-box";
 
@@ -626,8 +1166,13 @@
         nameInput.value = item.name;
         nameInput.title = "Renommer ce revenu régulier";
         nameInput.addEventListener("change", (e) => {
-          state.regularIncomes[idx].name = e.target.value.trim() || `Revenu régulier ${idx + 1}`;
-          saveState();
+          const newName = e.target.value.trim() || `Revenu régulier ${idx + 1}`;
+          for (const k of MONTH_KEYS) {
+            if (state.months[k].regularIncomes[idx]) {
+              state.months[k].regularIncomes[idx].name = newName;
+            }
+          }
+          renderAll();
         });
 
         const amtInput = document.createElement("input");
@@ -636,7 +1181,7 @@
         amtInput.min = "0";
         amtInput.value = (item.amountCents / 100).toFixed(2);
         amtInput.addEventListener("change", (e) => {
-          state.regularIncomes[idx].amountCents = Math.max(0, toCents(e.target.value));
+          m.regularIncomes[idx].amountCents = Math.max(0, toCents(e.target.value));
           renderAll();
         });
 
@@ -647,13 +1192,11 @@
 
       const otherList = document.getElementById("otherIncomesList");
       otherList.innerHTML = "";
-      state.otherIncomes.forEach((item) => {
+      m.otherIncomes.forEach((item) => {
         const row = document.createElement("div");
         row.className = "row-item";
         row.innerHTML = `
-          <div class="row-main">
-            <div class="row-title">${escapeHtml(item.label)}</div>
-          </div>
+          <div class="row-main"><div class="row-title">${escapeHtml(item.label)}</div></div>
           <div class="row-amount">+ ${formatEur(item.amountCents)}</div>
         `;
         const delBtn = document.createElement("button");
@@ -661,7 +1204,7 @@
         delBtn.className = "btn-ghost";
         delBtn.textContent = "✕";
         delBtn.addEventListener("click", () => {
-          state.otherIncomes = state.otherIncomes.filter((x) => x.id !== item.id);
+          m.otherIncomes = m.otherIncomes.filter((x) => x.id !== item.id);
           renderAll();
         });
         row.appendChild(delBtn);
@@ -670,13 +1213,11 @@
 
       const fixedList = document.getElementById("fixedExpensesList");
       fixedList.innerHTML = "";
-      state.fixedExpenses.forEach((item) => {
+      m.fixedExpenses.forEach((item) => {
         const row = document.createElement("div");
         row.className = "row-item";
         row.innerHTML = `
-          <div class="row-main">
-            <div class="row-title">${escapeHtml(item.label)}</div>
-          </div>
+          <div class="row-main"><div class="row-title">${escapeHtml(item.label)}</div></div>
           <div class="row-amount">- ${formatEur(item.amountCents)}</div>
         `;
         const delBtn = document.createElement("button");
@@ -684,31 +1225,60 @@
         delBtn.className = "btn-ghost";
         delBtn.textContent = "✕";
         delBtn.addEventListener("click", () => {
-          state.fixedExpenses = state.fixedExpenses.filter((x) => x.id !== item.id);
+          m.fixedExpenses = m.fixedExpenses.filter((x) => x.id !== item.id);
           renderAll();
         });
         row.appendChild(delBtn);
         fixedList.appendChild(row);
       });
 
+      // Enveloppes cumulatives + plafond mensuel
       const envList = document.getElementById("envelopesList");
       envList.innerHTML = "";
-      state.envelopes.forEach((env) => {
-        const remainingInEnv = (env.allocatedCents || 0) - (env.spentCents || 0);
+      snap.envelopes.forEach((env) => {
         const card = document.createElement("div");
         card.className = "envelope-card";
 
+        const cap = env.monthlyCapCents || 0;
+        const pct = cap > 0 ? Math.min(100, Math.round((env.spentCents / cap) * 100)) : 0;
+        const fillClass = cap > 0
+          ? (env.spentCents > cap ? "over" : (pct >= 80 ? "near" : ""))
+          : "";
+
+        const netAddLabel = (env.trInCents - env.trOutCents) !== 0
+          ? `${formatEur(env.addedCents)} (${(env.trInCents - env.trOutCents) > 0 ? "+" : ""}${formatEur(env.trInCents - env.trOutCents)} transf.)`
+          : formatEur(env.addedCents);
+
         card.innerHTML = `
           <div class="envelope-top">
-            <div>
-              <div class="envelope-name">${escapeHtml(env.name)}</div>
-              <div class="envelope-meta">Alloué : ${formatEur(env.allocatedCents)} • Dépensé : ${formatEur(env.spentCents)}</div>
-            </div>
-            <div class="row-amount" style="color: ${remainingInEnv < 0 ? "var(--alert-text)" : "var(--mint-strong)"}">
-              Reste : ${formatEur(remainingInEnv)}
+            <div class="envelope-name">${escapeHtml(env.name)}</div>
+            <div class="row-amount" style="color: ${env.totalCents < 0 ? "var(--alert-text)" : "var(--mint-strong)"}">
+              Solde : ${formatEur(env.totalCents)}
             </div>
           </div>
+          <div class="cap-row">
+            <span>${cap > 0 ? `Dépensé ce mois : ${formatEur(env.spentCents)} / Plafond ${formatEur(cap)}` : "Plafond mensuel : aucun"}</span>
+            <div class="cap-input-wrap">
+              <label for="cap-${env.id}">Plafond €</label>
+              <input id="cap-${env.id}" type="number" step="0.01" min="0" value="${(cap / 100).toFixed(2)}" />
+            </div>
+          </div>
+          ${cap > 0 ? `<div class="progress-track"><div class="progress-fill ${fillClass}" style="width: ${pct}%;"></div></div>` : ""}
+          <div class="envelope-breakdown">
+            <div><span>Report mois préc.</span><strong>${formatEur(env.carryoverCents)}</strong></div>
+            <div><span>Ajouté ce mois</span><strong>+ ${netAddLabel}</strong></div>
+            <div><span>Dépensé ce mois</span><strong>- ${formatEur(env.spentCents)}</strong></div>
+          </div>
         `;
+
+        const capInput = card.querySelector(`#cap-${env.id}`);
+        capInput.addEventListener("change", (e) => {
+          const defObj = state.envelopeDefinitions.find((d) => d.id === env.id);
+          if (defObj) {
+            defObj.monthlyCapCents = Math.max(0, toCents(e.target.value));
+            renderAll();
+          }
+        });
 
         const actions = document.createElement("div");
         actions.className = "envelope-actions";
@@ -717,7 +1287,7 @@
         allocInput.type = "number";
         allocInput.step = "0.01";
         allocInput.min = "0";
-        allocInput.placeholder = "Ajouter à l'enveloppe €";
+        allocInput.placeholder = "Ajouter €";
 
         const allocBtn = document.createElement("button");
         allocBtn.type = "button";
@@ -726,12 +1296,16 @@
         allocBtn.addEventListener("click", () => {
           const addCents = Math.max(0, toCents(allocInput.value));
           if (addCents <= 0) return;
-          const currentTotals = computeTotals();
-          if (addCents > currentTotals.toAssign) {
-            alert(`Tu ne peux pas allouer plus que ce qu'il te reste à répartir (${formatEur(Math.max(0, currentTotals.toAssign))}).`);
+          const currentSnap = computeTimeline()[ym];
+          if (addCents > currentSnap.toAssignCents) {
+            alert(`Montant supérieur au reste à répartir ce mois-ci (${formatEur(Math.max(0, currentSnap.toAssignCents))}).`);
             return;
           }
-          env.allocatedCents += addCents;
+          if (cap > 0 && (env.addedCents + addCents) > cap) {
+            const ok = confirm(`Cet ajout porte l'allocation du mois à ${formatEur(env.addedCents + addCents)}, au-dessus du plafond fixé (${formatEur(cap)}). Continuer ?`);
+            if (!ok) return;
+          }
+          m.envelopeAllocations[env.id] = (m.envelopeAllocations[env.id] || 0) + addCents;
           allocInput.value = "";
           renderAll();
         });
@@ -749,7 +1323,14 @@
         spendBtn.addEventListener("click", () => {
           const spCents = Math.max(0, toCents(spendInput.value));
           if (spCents <= 0) return;
-          env.spentCents += spCents;
+          m.transactions.push({
+            id: "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6),
+            envId: env.id,
+            envName: env.name,
+            label: env.name,
+            amountCents: spCents,
+            date: new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
+          });
           spendInput.value = "";
           renderAll();
         });
@@ -762,6 +1343,28 @@
         card.appendChild(actions);
         envList.appendChild(card);
       });
+
+      // Vue annuelle
+      const tbody = document.getElementById("yearOverviewBody");
+      tbody.innerHTML = "";
+      MONTH_KEYS.forEach((k) => {
+        const s = timeline[k];
+        const tr = document.createElement("tr");
+        if (k === ym) tr.classList.add("active-month-row");
+        tr.style.cursor = "pointer";
+        tr.innerHTML = `
+          <td>${escapeHtml(formatMonthLabel(k))}</td>
+          <td>${formatEur(s.incomeCents)}</td>
+          <td>${formatEur(s.fixedCents + s.spentCents)}</td>
+          <td>${formatEur(s.totalInEnvelopesEnd)}</td>
+        `;
+        tr.addEventListener("click", () => {
+          state.activeMonth = k;
+          renderAll();
+          switchTab("page-today");
+        });
+        tbody.appendChild(tr);
+      });
     }
 
     function escapeHtml(str) {
@@ -772,13 +1375,112 @@
         .replaceAll('"', "&quot;");
     }
 
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    switchTab(state.activeTab);
+
+    document.getElementById("prevMonthBtn").addEventListener("click", () => {
+      const idx = MONTH_KEYS.indexOf(state.activeMonth);
+      if (idx > 0) {
+        state.activeMonth = MONTH_KEYS[idx - 1];
+        renderAll();
+      }
+    });
+
+    document.getElementById("nextMonthBtn").addEventListener("click", () => {
+      const idx = MONTH_KEYS.indexOf(state.activeMonth);
+      if (idx < MONTH_KEYS.length - 1) {
+        state.activeMonth = MONTH_KEYS[idx + 1];
+        renderAll();
+      }
+    });
+
+    document.getElementById("newMonthBtn").addEventListener("click", () => {
+      const idx = MONTH_KEYS.indexOf(state.activeMonth);
+      if (idx >= MONTH_KEYS.length - 1) {
+        alert("Tu es déjà au dernier mois configuré.");
+        return;
+      }
+      const currentM = state.months[state.activeMonth];
+      const nextKey = MONTH_KEYS[idx + 1];
+      const nextM = state.months[nextKey];
+
+      nextM.regularIncomes = currentM.regularIncomes.map((r, i) => ({
+        id: "reg-" + (i + 1),
+        name: r.name,
+        amountCents: nextM.regularIncomes[i]?.amountCents || r.amountCents
+      }));
+      if (nextM.fixedExpenses.length === 0 && currentM.fixedExpenses.length > 0) {
+        nextM.fixedExpenses = currentM.fixedExpenses.map((f, i) => ({
+          id: "fix-" + nextKey + "-" + i,
+          label: f.label,
+          amountCents: f.amountCents
+        }));
+      }
+
+      state.activeMonth = nextKey;
+      renderAll();
+      switchTab("page-income");
+    });
+
+    document.getElementById("quickSpendForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const envId = document.getElementById("quickSpendEnvelope").value;
+      const noteEl = document.getElementById("quickSpendNote");
+      const amtEl = document.getElementById("quickSpendAmount");
+      const amtCents = toCents(amtEl.value);
+      if (!envId || amtCents <= 0) return;
+
+      const envObj = state.envelopeDefinitions.find((x) => x.id === envId);
+      const m = state.months[state.activeMonth];
+      m.transactions.push({
+        id: "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6),
+        envId,
+        envName: envObj ? envObj.name : "Enveloppe",
+        label: noteEl.value.trim() || (envObj ? envObj.name : "Dépense"),
+        amountCents: amtCents,
+        date: new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
+      });
+      noteEl.value = "";
+      amtEl.value = "";
+      renderAll();
+    });
+
+    document.getElementById("transferEnvelopeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fromId = document.getElementById("transferFromSelect").value;
+      const toId = document.getElementById("transferToSelect").value;
+      const amtInput = document.getElementById("transferAmountInput");
+      const amtCents = toCents(amtInput.value);
+
+      if (!fromId || !toId || amtCents <= 0) return;
+      if (fromId === toId) {
+        alert("Choisis deux enveloppes différentes.");
+        return;
+      }
+
+      const snap = computeTimeline()[state.activeMonth];
+      const fromEnv = snap.envelopes.find((x) => x.id === fromId);
+      if (!fromEnv || amtCents > fromEnv.totalCents) {
+        alert(`Solde insuffisant dans l'enveloppe source (${formatEur(Math.max(0, fromEnv ? fromEnv.totalCents : 0))}).`);
+        return;
+      }
+
+      const m = state.months[state.activeMonth];
+      m.envelopeTransfersOut[fromId] = (m.envelopeTransfersOut[fromId] || 0) + amtCents;
+      m.envelopeTransfersIn[toId] = (m.envelopeTransfersIn[toId] || 0) + amtCents;
+      amtInput.value = "";
+      renderAll();
+    });
+
     document.getElementById("initialSavingsInput").addEventListener("change", (e) => {
       state.initialSavingsCents = Math.max(0, toCents(e.target.value));
       renderAll();
     });
 
     document.getElementById("variableSalaryInput").addEventListener("change", (e) => {
-      state.variableSalaryCents = Math.max(0, toCents(e.target.value));
+      state.months[state.activeMonth].variableSalaryCents = Math.max(0, toCents(e.target.value));
       renderAll();
     });
 
@@ -788,7 +1490,7 @@
       const amtEl = document.getElementById("otherIncomeAmount");
       const amtCents = toCents(amtEl.value);
       if (!labelEl.value.trim() || amtCents <= 0) return;
-      state.otherIncomes.push({
+      state.months[state.activeMonth].otherIncomes.push({
         id: "oth-" + Date.now(),
         label: labelEl.value.trim(),
         amountCents: amtCents
@@ -804,7 +1506,7 @@
       const amtEl = document.getElementById("fixedExpenseAmount");
       const amtCents = toCents(amtEl.value);
       if (!labelEl.value.trim() || amtCents <= 0) return;
-      state.fixedExpenses.push({
+      state.months[state.activeMonth].fixedExpenses.push({
         id: "fix-" + Date.now(),
         label: labelEl.value.trim(),
         amountCents: amtCents
@@ -821,17 +1523,16 @@
       const name = nameEl.value.trim();
       if (!name) return;
       const initCents = Math.max(0, toCents(initEl.value));
-      const currentTotals = computeTotals();
-      if (initCents > currentTotals.toAssign) {
-        alert(`Montant supérieur au reste à répartir (${formatEur(Math.max(0, currentTotals.toAssign))}).`);
+      const snap = computeTimeline()[state.activeMonth];
+      if (initCents > snap.toAssignCents) {
+        alert(`Montant supérieur au reste à répartir ce mois-ci (${formatEur(Math.max(0, snap.toAssignCents))}).`);
         return;
       }
-      state.envelopes.push({
-        id: "env-" + Date.now(),
-        name,
-        allocatedCents: initCents,
-        spentCents: 0
-      });
+      const newId = "env-" + Date.now();
+      state.envelopeDefinitions.push({ id: newId, name, monthlyCapCents: 0 });
+      if (initCents > 0) {
+        state.months[state.activeMonth].envelopeAllocations[newId] = initCents;
+      }
       nameEl.value = "";
       initEl.value = "";
       renderAll();
@@ -842,7 +1543,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "mon-budget-pastel.json";
+      a.download = "mon-budget-pastel-v2.json";
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -855,7 +1556,8 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          state = { ...structuredClone(defaultState), ...JSON.parse(reader.result) };
+          localStorage.setItem(STORAGE_KEY, reader.result);
+          state = loadState();
           renderAll();
         } catch {
           alert("Fichier JSON invalide.");
@@ -865,7 +1567,7 @@
     });
 
     document.getElementById("resetBtn").addEventListener("click", () => {
-      if (confirm("Réinitialiser toutes les données du budget ?")) {
+      if (confirm("Réinitialiser toutes les données de tous les mois ?")) {
         state = structuredClone(defaultState);
         renderAll();
       }
