@@ -8,7 +8,6 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Budget Cochon" />
-  <!-- Icône provisoire SVG (cochon rose vif sur fond beige) ; remplace par ./apple-touch-icon.png sur GitHub pour un rendu iOS optimal -->
   <link id="appleIconLink" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23f3eadc'/%3E%3Crect x='170' y='88' width='172' height='26' rx='13' fill='%23c9186b'/%3E%3Ccircle cx='358' cy='101' r='22' fill='%23ffbe0b'/%3E%3Cellipse cx='256' cy='286' rx='148' ry='118' fill='%23ff2e93'/%3E%3Ccircle cx='378' cy='276' r='44' fill='%23ff70b8'/%3E%3Ccircle cx='366' cy='272' r='8' fill='%239d024c'/%3E%3Ccircle cx='392' cy='272' r='8' fill='%239d024c'/%3E%3Ccircle cx='316' cy='242' r='12' fill='%232b1422'/%3E%3Cpath d='M108 276 Q64 246 84 212 Q100 186 122 208' fill='none' stroke='%23d90467' stroke-width='16' stroke-linecap='round'/%3E%3Crect x='156' y='382' width='36' height='52' rx='14' fill='%23d90467'/%3E%3Crect x='316' y='382' width='36' height='52' rx='14' fill='%23d90467'/%3E%3C/svg%3E" />
   <title>Mon Budget Pastel</title>
   <style>
@@ -145,6 +144,7 @@
       transition: transform 0.08s ease, opacity 0.15s ease;
     }
     button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--lavender); color: var(--lavender-strong); }
     .btn-mint { background: var(--mint); color: var(--mint-strong); }
     .btn-peach { background: var(--peach); color: var(--peach-strong); }
@@ -387,7 +387,7 @@
           <span class="badge lavender" id="toAssignPill">Reste à répartir : 0,00 €</span>
         </div>
         <p class="muted-note" style="margin-top: 0; margin-bottom: 11px;">
-          Appuie sur une enveloppe pour déplier le détail, allouer, rectifier (− Retirer / Réinitialiser) ou fixer un objectif.
+          Appuie sur une enveloppe pour déplier le détail, allouer, rectifier (− Retirer / Annuler allocation) ou fixer un objectif.
         </p>
 
         <div id="envelopesList"></div>
@@ -465,701 +465,727 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = "pastel_budget_multimonth_v6";
+    (function () {
+      const STORAGE_KEY = "pastel_budget_multimonth_v7";
 
-    const MONTH_KEYS = [
-      "2026-12", "2027-01", "2027-02", "2027-03",
-      "2027-04", "2027-05", "2027-06", "2027-07",
-      "2027-08", "2027-09", "2027-10", "2027-11"
-    ];
+      const MONTH_KEYS = [
+        "2026-12", "2027-01", "2027-02", "2027-03",
+        "2027-04", "2027-05", "2027-06", "2027-07",
+        "2027-08", "2027-09", "2027-10", "2027-11"
+      ];
 
-    function getRealCurrentMonthKey() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const key = `${y}-${m}`;
-      if (MONTH_KEYS.includes(key)) return key;
-      return key < MONTH_KEYS[0] ? MONTH_KEYS[0] : MONTH_KEYS[MONTH_KEYS.length - 1];
-    }
+      function cloneData(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
 
-    function isMonthUnlocked(ym, realCurrentKey) { return ym <= realCurrentKey; }
+      function getRealCurrentMonthKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const key = `${y}-${m}`;
+        if (MONTH_KEYS.includes(key)) return key;
+        return key < MONTH_KEYS[0] ? MONTH_KEYS[0] : MONTH_KEYS[MONTH_KEYS.length - 1];
+      }
 
-    function formatMonthLabel(ym) {
-      const [y, m] = ym.split("-").map(Number);
-      return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
-    }
+      function isMonthUnlocked(ym, realCurrentKey) { return ym <= realCurrentKey; }
 
-    function createEmptyMonth(ym) {
-      return {
-        monthKey: ym,
-        regularIncomes: [
-          { id: "reg-1", name: "APL", amountCents: 0 },
-          { id: "reg-2", name: "Bourse", amountCents: 0 },
-          { id: "reg-3", name: "Revenu régulier 3", amountCents: 0 },
-          { id: "reg-4", name: "Revenu régulier 4", amountCents: 0 }
-        ],
-        variableSalaryCents: 0,
-        otherIncomes: [],
-        fixedExpenses: [],
-        envelopeAllocations: {},
-        envelopeTransfersIn: {},
-        envelopeTransfersOut: {},
-        transactions: []
-      };
-    }
+      function formatMonthLabel(ym) {
+        const [y, m] = String(ym).split("-").map(Number);
+        if (!y || !m) return String(ym);
+        return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+      }
 
-    const realCurrentMonth = getRealCurrentMonthKey();
-
-    const defaultState = {
-      activeMonth: realCurrentMonth,
-      activeTab: "page-today",
-      expandedEnvelopeId: null,
-      initialSavingsCents: 0,
-      envelopeDefinitions: [
-        { id: "env-courses", name: "Courses", monthlyCapCents: 0, goalCents: 0 },
-        { id: "env-vie", name: "Vie quotidienne", monthlyCapCents: 0, goalCents: 0 },
-        { id: "env-epargne", name: "Épargne / Projets", monthlyCapCents: 0, goalCents: 0 }
-      ],
-      months: Object.fromEntries(MONTH_KEYS.map((k) => [k, createEmptyMonth(k)]))
-    };
-
-    function toCents(val) {
-      const num = parseFloat(String(val).replace(",", "."));
-      return Number.isNaN(num) ? 0 : Math.round(num * 100);
-    }
-
-    function formatEur(cents) {
-      return (cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY)
-          || localStorage.getItem("pastel_budget_multimonth_v5")
-          || localStorage.getItem("pastel_budget_multimonth_v4")
-          || localStorage.getItem("pastel_budget_multimonth_v3");
-        if (!raw) return structuredClone(defaultState);
-        const parsed = JSON.parse(raw);
-        const mergedMonths = {};
-        for (const k of MONTH_KEYS) {
-          mergedMonths[k] = { ...createEmptyMonth(k), ...(parsed.months?.[k] || {}) };
-          if (!Array.isArray(mergedMonths[k].regularIncomes) || mergedMonths[k].regularIncomes.length !== 4) {
-            mergedMonths[k].regularIncomes = createEmptyMonth(k).regularIncomes;
-          }
-          mergedMonths[k].otherIncomes = Array.isArray(mergedMonths[k].otherIncomes) ? mergedMonths[k].otherIncomes : [];
-          mergedMonths[k].fixedExpenses = Array.isArray(mergedMonths[k].fixedExpenses) ? mergedMonths[k].fixedExpenses : [];
-          mergedMonths[k].transactions = Array.isArray(mergedMonths[k].transactions) ? mergedMonths[k].transactions : [];
-          mergedMonths[k].envelopeAllocations = mergedMonths[k].envelopeAllocations || {};
-          mergedMonths[k].envelopeTransfersIn = mergedMonths[k].envelopeTransfersIn || {};
-          mergedMonths[k].envelopeTransfersOut = mergedMonths[k].envelopeTransfersOut || {};
-        }
-        const defs = Array.isArray(parsed.envelopeDefinitions) && parsed.envelopeDefinitions.length > 0
-          ? parsed.envelopeDefinitions.map((d) => ({
-              id: d.id, name: d.name, monthlyCapCents: d.monthlyCapCents || 0, goalCents: d.goalCents || 0
-            }))
-          : structuredClone(defaultState.envelopeDefinitions);
-
+      function createEmptyMonth(ym) {
         return {
-          ...structuredClone(defaultState),
-          ...parsed,
-          activeMonth: MONTH_KEYS.includes(parsed.activeMonth) ? parsed.activeMonth : realCurrentMonth,
-          expandedEnvelopeId: parsed.expandedEnvelopeId || null,
-          envelopeDefinitions: defs,
-          months: mergedMonths
+          monthKey: ym,
+          regularIncomes: [
+            { id: "reg-1", name: "APL", amountCents: 0 },
+            { id: "reg-2", name: "Bourse", amountCents: 0 },
+            { id: "reg-3", name: "Revenu régulier 3", amountCents: 0 },
+            { id: "reg-4", name: "Revenu régulier 4", amountCents: 0 }
+          ],
+          variableSalaryCents: 0,
+          otherIncomes: [],
+          fixedExpenses: [],
+          envelopeAllocations: {},
+          envelopeTransfersIn: {},
+          envelopeTransfersOut: {},
+          transactions: []
         };
-      } catch {
-        return structuredClone(defaultState);
-      }
-    }
-
-    let state = loadState();
-    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-
-    function getMonthIncomeCents(m) {
-      const reg = (m.regularIncomes || []).reduce((s, x) => s + (x.amountCents || 0), 0);
-      const oth = (m.otherIncomes || []).reduce((s, x) => s + (x.amountCents || 0), 0);
-      return reg + (m.variableSalaryCents || 0) + oth;
-    }
-    function getMonthFixedCents(m) { return (m.fixedExpenses || []).reduce((s, x) => s + (x.amountCents || 0), 0); }
-    function getMonthSpentCents(m) { return (m.transactions || []).reduce((s, t) => s + (t.amountCents || 0), 0); }
-
-    function computeTimeline(includeFutureInRealBalance = false) {
-      const envCarryMap = {};
-      for (const env of state.envelopeDefinitions) envCarryMap[env.id] = 0;
-
-      let runningCashCents = state.initialSavingsCents || 0;
-      const timeline = {};
-
-      MONTH_KEYS.forEach((ym, index) => {
-        const m = state.months[ym];
-        const unlocked = includeFutureInRealBalance || isMonthUnlocked(ym, realCurrentMonth);
-        const prevCarryCash = index === 0 ? (state.initialSavingsCents || 0) : runningCashCents;
-        const rawIncomeCents = getMonthIncomeCents(m);
-        const rawFixedCents = getMonthFixedCents(m);
-        const rawSpentCents = getMonthSpentCents(m);
-
-        const incomeCents = unlocked ? rawIncomeCents : 0;
-        const fixedCents = unlocked ? rawFixedCents : 0;
-        const spentCents = unlocked ? rawSpentCents : 0;
-        const availablePoolCents = prevCarryCash + incomeCents - fixedCents;
-
-        const envelopesState = state.envelopeDefinitions.map((env) => {
-          const carryoverCents = envCarryMap[env.id] || 0;
-          const rawAddedCents = m.envelopeAllocations?.[env.id] || 0;
-          const rawTrInCents = m.envelopeTransfersIn?.[env.id] || 0;
-          const rawTrOutCents = m.envelopeTransfersOut?.[env.id] || 0;
-          const rawEnvSpentCents = (m.transactions || [])
-            .filter((t) => t.envId === env.id)
-            .reduce((s, t) => s + (t.amountCents || 0), 0);
-
-          const addedCents = unlocked ? rawAddedCents : 0;
-          const trInCents = unlocked ? rawTrInCents : 0;
-          const trOutCents = unlocked ? rawTrOutCents : 0;
-          const envSpentCents = unlocked ? rawEnvSpentCents : 0;
-          const totalCents = carryoverCents + (addedCents + trInCents - trOutCents) - envSpentCents;
-
-          return {
-            id: env.id, name: env.name, monthlyCapCents: env.monthlyCapCents || 0, goalCents: env.goalCents || 0,
-            carryoverCents, addedCents, spentCents: envSpentCents, totalCents,
-            plannedAddedCents: rawAddedCents, plannedSpentCents: rawEnvSpentCents
-          };
-        });
-
-        const totalAddedThisMonth = envelopesState.reduce((s, e) => s + e.addedCents, 0);
-        const totalInEnvelopesEnd = envelopesState.reduce((s, e) => s + e.totalCents, 0);
-        const toAssignCents = availablePoolCents - totalAddedThisMonth;
-        const realBalanceCents = availablePoolCents - totalAddedThisMonth - spentCents;
-
-        const plannedOutflowCents = rawFixedCents + rawSpentCents;
-        const plannedNetMonthCents = rawIncomeCents - plannedOutflowCents;
-
-        timeline[ym] = {
-          monthKey: ym, unlocked, prevCarryCash, incomeCents, fixedCents, spentCents,
-          plannedIncomeCents: rawIncomeCents, plannedFixedCents: rawFixedCents,
-          plannedSpentCents: rawSpentCents, plannedOutflowCents, plannedNetMonthCents,
-          availablePoolCents, totalAddedThisMonth, totalInEnvelopesEnd,
-          toAssignCents, realBalanceCents, envelopes: envelopesState
-        };
-
-        for (const e of envelopesState) envCarryMap[e.id] = e.totalCents;
-        runningCashCents = availablePoolCents - totalAddedThisMonth - spentCents;
-      });
-      return timeline;
-    }
-
-    function switchTab(tabId) {
-      state.activeTab = tabId;
-      saveState();
-      document.querySelectorAll(".tab-page").forEach((el) => el.classList.toggle("active", el.id === tabId));
-      document.querySelectorAll(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === tabId));
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function escapeHtml(str) {
-      return String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-    }
-
-    function renderAll() {
-      saveState();
-      const effectiveTimeline = computeTimeline(false);
-      const plannedTimeline = computeTimeline(true);
-      const ym = state.activeMonth;
-      const m = state.months[ym];
-      const isFuturePreview = !isMonthUnlocked(ym, realCurrentMonth);
-
-      const currentRealSnap = effectiveTimeline[realCurrentMonth];
-      const realBalEl = document.getElementById("realBalanceDisplay");
-      realBalEl.textContent = formatEur(currentRealSnap.realBalanceCents);
-      realBalEl.classList.toggle("negative", currentRealSnap.realBalanceCents < 0);
-
-      document.getElementById("currentMonthLabel").textContent = formatMonthLabel(ym);
-      const modeBadge = document.getElementById("monthModeBadge");
-      const futureBanner = document.getElementById("futureMonthBanner");
-      const jumpBtn = document.getElementById("jumpTodayMonthBtn");
-
-      if (isFuturePreview) {
-        modeBadge.textContent = "Pré-remplissage (verrouillé)";
-        modeBadge.className = "chip-status future";
-        jumpBtn.style.display = "inline-block";
-        jumpBtn.textContent = `Mois actuel (${formatMonthLabel(realCurrentMonth).split(" ")[0]})`;
-        const pSnap = plannedTimeline[ym];
-        futureBanner.style.display = "block";
-        futureBanner.textContent = `Pré-remplissage pour ${formatMonthLabel(ym)} : ces montants (${formatEur(pSnap.plannedIncomeCents)} prévus) n'entreront dans ton solde réel disponible qu'à partir du 1er jour de ce mois.`;
-      } else {
-        modeBadge.textContent = ym === realCurrentMonth ? "Mois en cours" : "Mois passé";
-        modeBadge.className = "chip-status";
-        jumpBtn.style.display = ym === realCurrentMonth ? "none" : "inline-block";
-        jumpBtn.textContent = "Mois en cours";
-        futureBanner.style.display = "none";
       }
 
-      const viewSnap = isFuturePreview ? plannedTimeline[ym] : effectiveTimeline[ym];
-      const alertEl = document.getElementById("overLimitAlert");
-      if (viewSnap.toAssignCents < 0) {
-        alertEl.style.display = "block";
-        alertEl.textContent = `Attention : tu as alloué ${formatEur(Math.abs(viewSnap.toAssignCents))} de plus que le solde disponible après charges fixes sur ${formatMonthLabel(ym)}.`;
-      } else {
-        alertEl.style.display = "none";
-      }
+      const realCurrentMonth = getRealCurrentMonthKey();
 
-      document.getElementById("toAssignLabel").textContent = isFuturePreview ? "Reste à répartir (prévu)" : "Reste à répartir";
-      const toAssignEl = document.getElementById("toAssignDisplay");
-      toAssignEl.textContent = formatEur(viewSnap.toAssignCents);
-      toAssignEl.classList.toggle("negative", viewSnap.toAssignCents < 0);
-
-      const shownIncome = isFuturePreview ? viewSnap.plannedIncomeCents : viewSnap.incomeCents;
-      const shownFixed = isFuturePreview ? viewSnap.plannedFixedCents : viewSnap.fixedCents;
-      const shownSpent = isFuturePreview ? viewSnap.plannedSpentCents : viewSnap.spentCents;
-
-      document.getElementById("afterFixedSub").textContent = `Revenus : ${formatEur(shownIncome)} • Fixes : ${formatEur(shownFixed)}`;
-      document.getElementById("totalEnvelopesDisplay").textContent = formatEur(viewSnap.totalInEnvelopesEnd);
-      document.getElementById("spentThisMonthDisplay").textContent = formatEur(shownSpent);
-      document.getElementById("fixedThisMonthSub").textContent = `Charges fixes : ${formatEur(shownFixed)}`;
-      document.getElementById("toAssignPill").textContent = `Reste à répartir : ${formatEur(viewSnap.toAssignCents)}`;
-
-      // Selects
-      const selectEl = document.getElementById("quickSpendEnvelope");
-      const prevQuick = selectEl.value;
-      selectEl.innerHTML = "";
-      const fromSel = document.getElementById("transferFromSelect");
-      const toSel = document.getElementById("transferToSelect");
-      const prevFrom = fromSel.value;
-      const prevTo = toSel.value;
-      fromSel.innerHTML = "";
-      toSel.innerHTML = "";
-
-      viewSnap.envelopes.forEach((env) => {
-        const opt = document.createElement("option");
-        opt.value = env.id; opt.textContent = `${env.name} (${formatEur(env.totalCents)})`;
-        selectEl.appendChild(opt);
-
-        const o1 = document.createElement("option");
-        o1.value = env.id; o1.textContent = `De : ${env.name} (${formatEur(env.totalCents)})`;
-        fromSel.appendChild(o1);
-
-        const o2 = document.createElement("option");
-        o2.value = env.id; o2.textContent = `Vers : ${env.name} (${formatEur(env.totalCents)})`;
-        toSel.appendChild(o2);
-      });
-      if (prevQuick && viewSnap.envelopes.some((e) => e.id === prevQuick)) selectEl.value = prevQuick;
-      if (prevFrom && viewSnap.envelopes.some((e) => e.id === prevFrom)) fromSel.value = prevFrom;
-      if (prevTo && viewSnap.envelopes.some((e) => e.id === prevTo)) toSel.value = prevTo;
-      else if (viewSnap.envelopes.length > 1) toSel.selectedIndex = 1;
-
-      // Journal
-      const txList = document.getElementById("monthTransactionsList");
-      document.getElementById("txCountBadge").textContent = `${m.transactions.length} opération${m.transactions.length > 1 ? "s" : ""}`;
-      txList.innerHTML = "";
-      if (m.transactions.length === 0) {
-        txList.innerHTML = `<div class="empty-state">Aucune dépense enregistrée sur ${escapeHtml(formatMonthLabel(ym))}.</div>`;
-      } else {
-        [...m.transactions].reverse().forEach((tx) => {
-          const row = document.createElement("div");
-          row.className = "row-item";
-          row.innerHTML = `
-            <div>
-              <div class="row-title">${escapeHtml(tx.label || tx.envName)}</div>
-              <div class="row-sub">${escapeHtml(tx.envName)} • ${escapeHtml(tx.date || "")}</div>
-            </div>
-            <div class="row-amount">- ${formatEur(tx.amountCents)}</div>
-          `;
-          const delBtn = document.createElement("button");
-          delBtn.type = "button"; delBtn.className = "btn-ghost"; delBtn.textContent = "✕";
-          delBtn.addEventListener("click", () => {
-            m.transactions = m.transactions.filter((item) => item.id !== tx.id);
-            renderAll();
-          });
-          row.appendChild(delBtn);
-          txList.appendChild(row);
-        });
-      }
-
-      // Entrées
-      document.getElementById("initialSavingsInput").value = (state.initialSavingsCents / 100).toFixed(2);
-      document.getElementById("variableSalaryInput").value = (m.variableSalaryCents / 100).toFixed(2);
-
-      const regContainer = document.getElementById("regularIncomesContainer");
-      regContainer.innerHTML = "";
-      m.regularIncomes.forEach((item, idx) => {
-        const box = document.createElement("div");
-        box.className = "field-box";
-        const nameInput = document.createElement("input");
-        nameInput.type = "text"; nameInput.className = "name-input"; nameInput.value = item.name;
-        nameInput.addEventListener("change", (e) => {
-          const newName = e.target.value.trim() || `Revenu régulier ${idx + 1}`;
-          for (const k of MONTH_KEYS) {
-            if (state.months[k].regularIncomes[idx]) state.months[k].regularIncomes[idx].name = newName;
-          }
-          renderAll();
-        });
-        const amtInput = document.createElement("input");
-        amtInput.type = "number"; amtInput.step = "0.01"; amtInput.min = "0";
-        amtInput.value = (item.amountCents / 100).toFixed(2);
-        amtInput.addEventListener("change", (e) => {
-          m.regularIncomes[idx].amountCents = Math.max(0, toCents(e.target.value));
-          renderAll();
-        });
-        box.appendChild(nameInput); box.appendChild(amtInput);
-        regContainer.appendChild(box);
-      });
-
-      const otherList = document.getElementById("otherIncomesList");
-      otherList.innerHTML = "";
-      m.otherIncomes.forEach((item) => {
-        const row = document.createElement("div");
-        row.className = "row-item";
-        row.innerHTML = `<div class="row-title">${escapeHtml(item.label)}</div><div class="row-amount">+ ${formatEur(item.amountCents)}</div>`;
-        const delBtn = document.createElement("button");
-        delBtn.type = "button"; delBtn.className = "btn-ghost"; delBtn.textContent = "✕";
-        delBtn.addEventListener("click", () => { m.otherIncomes = m.otherIncomes.filter((x) => x.id !== item.id); renderAll(); });
-        row.appendChild(delBtn); otherList.appendChild(row);
-      });
-
-      const fixedList = document.getElementById("fixedExpensesList");
-      fixedList.innerHTML = "";
-      m.fixedExpenses.forEach((item) => {
-        const row = document.createElement("div");
-        row.className = "row-item";
-        row.innerHTML = `<div class="row-title">${escapeHtml(item.label)}</div><div class="row-amount">- ${formatEur(item.amountCents)}</div>`;
-        const delBtn = document.createElement("button");
-        delBtn.type = "button"; delBtn.className = "btn-ghost"; delBtn.textContent = "✕";
-        delBtn.addEventListener("click", () => { m.fixedExpenses = m.fixedExpenses.filter((x) => x.id !== item.id); renderAll(); });
-        row.appendChild(delBtn); fixedList.appendChild(row);
-      });
-
-      // Enveloppes accordéon + rectification d'allocation
-      const envList = document.getElementById("envelopesList");
-      envList.innerHTML = "";
-      viewSnap.envelopes.forEach((env) => {
-        const isOpen = state.expandedEnvelopeId === env.id;
-        const item = document.createElement("div");
-        item.className = `envelope-item${isOpen ? " open" : ""}`;
-
-        const rawAllocThisMonth = m.envelopeAllocations?.[env.id] || 0;
-        const shownAdded = isFuturePreview ? env.plannedAddedCents : env.addedCents;
-        const shownEnvSpent = isFuturePreview ? env.plannedSpentCents : env.spentCents;
-        const cap = env.monthlyCapCents || 0;
-        const goal = env.goalCents || 0;
-
-        const goalPct = goal > 0 ? Math.max(0, Math.min(100, Math.round((Math.max(0, env.totalCents) / goal) * 100))) : 0;
-        const capPct = cap > 0 ? Math.min(100, Math.round((shownEnvSpent / cap) * 100)) : 0;
-        const capFillClass = cap > 0 ? (shownEnvSpent > cap ? "over" : (capPct >= 80 ? "near" : "")) : "";
-
-        const summaryBtn = document.createElement("button");
-        summaryBtn.type = "button";
-        summaryBtn.className = "envelope-summary";
-        summaryBtn.innerHTML = `
-          <div class="envelope-summary-top">
-            <div class="envelope-title-wrap">
-              <span class="envelope-chevron">▶</span>
-              <span class="envelope-name">${escapeHtml(env.name)}</span>
-            </div>
-            <div class="row-amount" style="color: ${env.totalCents < 0 ? "var(--alert-text)" : "var(--mint-strong)"}">
-              ${formatEur(env.totalCents)}
-            </div>
-          </div>
-          ${goal > 0 ? `
-            <div class="envelope-goal-mini">
-              <div class="progress-track">
-                <div class="progress-fill ${goalPct >= 100 ? "goal-done" : "goal"}" style="width: ${goalPct}%;"></div>
-              </div>
-              <span class="envelope-goal-pct">${goalPct}% • obj. ${formatEur(goal)}</span>
-            </div>
-          ` : ""}
-        `;
-        summaryBtn.addEventListener("click", () => {
-          state.expandedEnvelopeId = state.expandedEnvelopeId === env.id ? null : env.id;
-          renderAll();
-        });
-
-        const details = document.createElement("div");
-        details.className = "envelope-details";
-        details.innerHTML = `
-          <div class="settings-grid">
-            <label class="mini-setting">
-              <span>Objectif €</span>
-              <input id="goal-${env.id}" type="number" step="0.01" min="0" value="${(goal / 100).toFixed(2)}" placeholder="0 = aucun" />
-            </label>
-            <label class="mini-setting">
-              <span>Plafond/mois €</span>
-              <input id="cap-${env.id}" type="number" step="0.01" min="0" value="${(cap / 100).toFixed(2)}" placeholder="0 = aucun" />
-            </label>
-          </div>
-          ${goal > 0 ? `
-            <div class="progress-label-row">
-              <span>Objectif à atteindre : ${formatEur(Math.max(0, env.totalCents))} / ${formatEur(goal)}</span>
-              <strong>${goalPct}%</strong>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill ${goalPct >= 100 ? "goal-done" : "goal"}" style="width: ${goalPct}%;"></div>
-            </div>
-          ` : ""}
-          ${cap > 0 ? `
-            <div class="progress-label-row">
-              <span>Dépensé ce mois : ${formatEur(shownEnvSpent)} / Plafond ${formatEur(cap)}</span>
-              <strong>${capPct}%</strong>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill ${capFillClass}" style="width: ${capPct}%;"></div>
-            </div>
-          ` : ""}
-          <div class="envelope-breakdown">
-            <div><span>Report mois préc.</span><strong>${formatEur(env.carryoverCents)}</strong></div>
-            <div><span>Ajouté ce mois</span><strong>+ ${formatEur(shownAdded)}</strong></div>
-            <div><span>Dépensé ce mois</span><strong>- ${formatEur(shownEnvSpent)}</strong></div>
-          </div>
-        `;
-
-        details.querySelector(`#goal-${env.id}`).addEventListener("change", (e) => {
-          const defObj = state.envelopeDefinitions.find((d) => d.id === env.id);
-          if (defObj) { defObj.goalCents = Math.max(0, toCents(e.target.value)); renderAll(); }
-        });
-        details.querySelector(`#cap-${env.id}`).addEventListener("change", (e) => {
-          const defObj = state.envelopeDefinitions.find((d) => d.id === env.id);
-          if (defObj) { defObj.monthlyCapCents = Math.max(0, toCents(e.target.value)); renderAll(); }
-        });
-
-        const actions = document.createElement("div");
-        actions.className = "envelope-actions";
-
-        const allocInput = document.createElement("input");
-        allocInput.type = "number"; allocInput.step = "0.01"; allocInput.min = "0"; allocInput.placeholder = "Ajouter €";
-        const allocBtn = document.createElement("button");
-        allocBtn.type = "button"; allocBtn.className = "btn-primary"; allocBtn.textContent = "+ Allouer";
-        allocBtn.addEventListener("click", () => {
-          const addCents = Math.max(0, toCents(allocInput.value));
-          if (addCents <= 0) return;
-          const currentViewSnap = (isFuturePreview ? computeTimeline(true) : computeTimeline(false))[ym];
-          if (addCents > currentViewSnap.toAssignCents) {
-            alert(`Montant supérieur au reste à répartir sur ce mois (${formatEur(Math.max(0, currentViewSnap.toAssignCents))}).`);
-            return;
-          }
-          m.envelopeAllocations[env.id] = (m.envelopeAllocations[env.id] || 0) + addCents;
-          allocInput.value = "";
-          renderAll();
-        });
-
-        const spendInput = document.createElement("input");
-        spendInput.type = "number"; spendInput.step = "0.01"; spendInput.min = "0"; spendInput.placeholder = "Dépense €";
-        const spendBtn = document.createElement("button");
-        spendBtn.type = "button"; spendBtn.className = "btn-rose"; spendBtn.textContent = "Dépenser";
-        spendBtn.addEventListener("click", () => {
-          const spCents = Math.max(0, toCents(spendInput.value));
-          if (spCents <= 0) return;
-          m.transactions.push({
-            id: "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6),
-            envId: env.id, envName: env.name, label: env.name, amountCents: spCents,
-            date: new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
-          });
-          spendInput.value = "";
-          renderAll();
-        });
-
-        actions.appendChild(allocInput); actions.appendChild(allocBtn);
-        actions.appendChild(spendInput); actions.appendChild(spendBtn);
-        details.appendChild(actions);
-
-        // Barre de rectification d'allocation (retourne dans le solde disponible / reste à répartir)
-        const correctBar = document.createElement("div");
-        correctBar.className = "envelope-correct-bar";
-
-        const correctLeft = document.createElement("div");
-        correctLeft.className = "envelope-correct-left";
-
-        const removeAllocInput = document.createElement("input");
-        removeAllocInput.type = "number"; removeAllocInput.step = "0.01"; removeAllocInput.min = "0";
-        removeAllocInput.placeholder = "Retirer €";
-
-        const removeAllocBtn = document.createElement("button");
-        removeAllocBtn.type = "button"; removeAllocBtn.className = "btn-ghost"; removeAllocBtn.textContent = "− Retirer";
-        removeAllocBtn.disabled = rawAllocThisMonth <= 0;
-        removeAllocBtn.addEventListener("click", () => {
-          const remCents = Math.max(0, toCents(removeAllocInput.value));
-          if (remCents <= 0) return;
-          const actualRem = Math.min(rawAllocThisMonth, remCents);
-          m.envelopeAllocations[env.id] = Math.max(0, rawAllocThisMonth - actualRem);
-          removeAllocInput.value = "";
-          renderAll();
-        });
-
-        const clearAllocBtn = document.createElement("button");
-        clearAllocBtn.type = "button"; clearAllocBtn.className = "btn-ghost"; clearAllocBtn.textContent = "Annuler allocation";
-        clearAllocBtn.disabled = rawAllocThisMonth <= 0;
-        clearAllocBtn.addEventListener("click", () => {
-          if (rawAllocThisMonth <= 0) return;
-          m.envelopeAllocations[env.id] = 0;
-          renderAll();
-        });
-
-        correctLeft.appendChild(removeAllocInput);
-        correctLeft.appendChild(removeAllocBtn);
-        correctBar.appendChild(correctLeft);
-        correctBar.appendChild(clearAllocBtn);
-        details.appendChild(correctBar);
-
-        item.appendChild(summaryBtn);
-        item.appendChild(details);
-        envList.appendChild(item);
-      });
-
-      // Vue annuelle
-      const tbody = document.getElementById("yearOverviewBody");
-      tbody.innerHTML = "";
-      MONTH_KEYS.forEach((k) => {
-        const p = plannedTimeline[k];
-        const unlockedK = isMonthUnlocked(k, realCurrentMonth);
-        const net = p.plannedNetMonthCents;
-        let pillClass = "even", pillText = "Équilibre (0,00 €)";
-        if (!unlockedK && p.plannedIncomeCents === 0 && p.plannedOutflowCents === 0) {
-          pillClass = "locked"; pillText = "À venir";
-        } else if (net > 0) {
-          pillClass = "surplus"; pillText = `+${formatEur(net)} gagné`;
-        } else if (net < 0) {
-          pillClass = "deficit"; pillText = `${formatEur(net)} en trop`;
-        }
-        const tr = document.createElement("tr");
-        if (k === ym) tr.classList.add("active-month-row");
-        tr.style.cursor = "pointer";
-        tr.innerHTML = `
-          <td>${escapeHtml(formatMonthLabel(k))}</td>
-          <td>${formatEur(p.plannedIncomeCents)}</td>
-          <td>${formatEur(p.plannedOutflowCents)}</td>
-          <td><span class="balance-pill ${pillClass}">${escapeHtml(pillText)}</span></td>
-        `;
-        tr.addEventListener("click", () => { state.activeMonth = k; renderAll(); switchTab("page-today"); });
-        tbody.appendChild(tr);
-      });
-    }
-
-    document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    switchTab(state.activeTab);
-
-    document.getElementById("prevMonthBtn").addEventListener("click", () => {
-      const idx = MONTH_KEYS.indexOf(state.activeMonth);
-      if (idx > 0) { state.activeMonth = MONTH_KEYS[idx - 1]; renderAll(); }
-    });
-    document.getElementById("nextMonthBtn").addEventListener("click", () => {
-      const idx = MONTH_KEYS.indexOf(state.activeMonth);
-      if (idx < MONTH_KEYS.length - 1) { state.activeMonth = MONTH_KEYS[idx + 1]; renderAll(); }
-    });
-    document.getElementById("jumpTodayMonthBtn").addEventListener("click", () => {
-      state.activeMonth = realCurrentMonth; renderAll();
-    });
-
-    document.getElementById("quickSpendForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const envId = document.getElementById("quickSpendEnvelope").value;
-      const noteEl = document.getElementById("quickSpendNote");
-      const amtEl = document.getElementById("quickSpendAmount");
-      const amtCents = toCents(amtEl.value);
-      if (!envId || amtCents <= 0) return;
-      const envObj = state.envelopeDefinitions.find((x) => x.id === envId);
-      state.months[state.activeMonth].transactions.push({
-        id: "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6),
-        envId, envName: envObj ? envObj.name : "Enveloppe",
-        label: noteEl.value.trim() || (envObj ? envObj.name : "Dépense"),
-        amountCents: amtCents,
-        date: new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
-      });
-      noteEl.value = ""; amtEl.value = ""; renderAll();
-    });
-
-    document.getElementById("transferEnvelopeForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const fromId = document.getElementById("transferFromSelect").value;
-      const toId = document.getElementById("transferToSelect").value;
-      const amtInput = document.getElementById("transferAmountInput");
-      const amtCents = toCents(amtInput.value);
-      if (!fromId || !toId || amtCents <= 0) return;
-      if (fromId === toId) { alert("Choisis deux enveloppes différentes."); return; }
-      const isFuture = !isMonthUnlocked(state.activeMonth, realCurrentMonth);
-      const snap = (isFuture ? computeTimeline(true) : computeTimeline(false))[state.activeMonth];
-      const fromEnv = snap.envelopes.find((x) => x.id === fromId);
-      if (!fromEnv || amtCents > fromEnv.totalCents) {
-        alert(`Solde insuffisant dans l'enveloppe source (${formatEur(Math.max(0, fromEnv ? fromEnv.totalCents : 0))}).`);
-        return;
-      }
-      const m = state.months[state.activeMonth];
-      m.envelopeTransfersOut[fromId] = (m.envelopeTransfersOut[fromId] || 0) + amtCents;
-      m.envelopeTransfersIn[toId] = (m.envelopeTransfersIn[toId] || 0) + amtCents;
-      amtInput.value = ""; renderAll();
-    });
-
-    document.getElementById("initialSavingsInput").addEventListener("change", (e) => {
-      state.initialSavingsCents = Math.max(0, toCents(e.target.value)); renderAll();
-    });
-    document.getElementById("variableSalaryInput").addEventListener("change", (e) => {
-      state.months[state.activeMonth].variableSalaryCents = Math.max(0, toCents(e.target.value)); renderAll();
-    });
-
-    document.getElementById("addOtherIncomeForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const labelEl = document.getElementById("otherIncomeLabel");
-      const amtEl = document.getElementById("otherIncomeAmount");
-      const amtCents = toCents(amtEl.value);
-      if (!labelEl.value.trim() || amtCents <= 0) return;
-      state.months[state.activeMonth].otherIncomes.push({ id: "oth-" + Date.now(), label: labelEl.value.trim(), amountCents: amtCents });
-      labelEl.value = ""; amtEl.value = ""; renderAll();
-    });
-
-    document.getElementById("addFixedExpenseForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const labelEl = document.getElementById("fixedExpenseLabel");
-      const amtEl = document.getElementById("fixedExpenseAmount");
-      const amtCents = toCents(amtEl.value);
-      if (!labelEl.value.trim() || amtCents <= 0) return;
-      state.months[state.activeMonth].fixedExpenses.push({ id: "fix-" + Date.now(), label: labelEl.value.trim(), amountCents: amtCents });
-      labelEl.value = ""; amtEl.value = ""; renderAll();
-    });
-
-    document.getElementById("addEnvelopeForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const nameEl = document.getElementById("newEnvelopeName");
-      const initEl = document.getElementById("newEnvelopeInitial");
-      const name = nameEl.value.trim();
-      if (!name) return;
-      const initCents = Math.max(0, toCents(initEl.value));
-      const isFuture = !isMonthUnlocked(state.activeMonth, realCurrentMonth);
-      const snap = (isFuture ? computeTimeline(true) : computeTimeline(false))[state.activeMonth];
-      if (initCents > snap.toAssignCents) {
-        alert(`Montant supérieur au reste à répartir sur ce mois (${formatEur(Math.max(0, snap.toAssignCents))}).`);
-        return;
-      }
-      const newId = "env-" + Date.now();
-      state.envelopeDefinitions.push({ id: newId, name, monthlyCapCents: 0, goalCents: 0 });
-      if (initCents > 0) state.months[state.activeMonth].envelopeAllocations[newId] = initCents;
-      state.expandedEnvelopeId = newId;
-      nameEl.value = ""; initEl.value = ""; renderAll();
-    });
-
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = "mon-budget-pastel-v6.json"; a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    const importFileInput = document.getElementById("importFileInput");
-    document.getElementById("importBtn").addEventListener("click", () => importFileInput.click());
-    importFileInput.addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try { localStorage.setItem(STORAGE_KEY, reader.result); state = loadState(); renderAll(); }
-        catch { alert("Fichier JSON invalide."); }
+      const defaultState = {
+        activeMonth: realCurrentMonth,
+        activeTab: "page-today",
+        expandedEnvelopeId: null,
+        initialSavingsCents: 0,
+        envelopeDefinitions: [
+          { id: "env-courses", name: "Courses", monthlyCapCents: 0, goalCents: 0 },
+          { id: "env-vie", name: "Vie quotidienne", monthlyCapCents: 0, goalCents: 0 },
+          { id: "env-epargne", name: "Épargne / Projets", monthlyCapCents: 0, goalCents: 0 }
+        ],
+        months: Object.fromEntries(MONTH_KEYS.map((k) => [k, createEmptyMonth(k)]))
       };
-      reader.readAsText(file);
-    });
 
-    document.getElementById("resetBtn").addEventListener("click", () => {
-      if (confirm("Réinitialiser toutes les données de tous les mois ?")) {
-        state = structuredClone(defaultState); renderAll();
+      function toCents(val) {
+        const num = parseFloat(String(val || "0").replace(",", "."));
+        return Number.isNaN(num) ? 0 : Math.round(num * 100);
       }
-    });
 
-    renderAll();
+      function formatEur(cents) {
+        const n = Number.isFinite(cents) ? cents : 0;
+        return (n / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY)
+            || localStorage.getItem("pastel_budget_multimonth_v6")
+            || localStorage.getItem("pastel_budget_multimonth_v5")
+            || localStorage.getItem("pastel_budget_multimonth_v4")
+            || localStorage.getItem("pastel_budget_multimonth_v3");
+          if (!raw) return cloneData(defaultState);
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return cloneData(defaultState);
+
+          const mergedMonths = {};
+          for (const k of MONTH_KEYS) {
+            const src = parsed.months && typeof parsed.months[k] === "object" ? parsed.months[k] : {};
+            mergedMonths[k] = { ...createEmptyMonth(k), ...src };
+            if (!Array.isArray(mergedMonths[k].regularIncomes) || mergedMonths[k].regularIncomes.length !== 4) {
+              mergedMonths[k].regularIncomes = createEmptyMonth(k).regularIncomes;
+            }
+            mergedMonths[k].otherIncomes = Array.isArray(mergedMonths[k].otherIncomes) ? mergedMonths[k].otherIncomes : [];
+            mergedMonths[k].fixedExpenses = Array.isArray(mergedMonths[k].fixedExpenses) ? mergedMonths[k].fixedExpenses : [];
+            mergedMonths[k].transactions = Array.isArray(mergedMonths[k].transactions) ? mergedMonths[k].transactions : [];
+            mergedMonths[k].envelopeAllocations = mergedMonths[k].envelopeAllocations && typeof mergedMonths[k].envelopeAllocations === "object" ? mergedMonths[k].envelopeAllocations : {};
+            mergedMonths[k].envelopeTransfersIn = mergedMonths[k].envelopeTransfersIn && typeof mergedMonths[k].envelopeTransfersIn === "object" ? mergedMonths[k].envelopeTransfersIn : {};
+            mergedMonths[k].envelopeTransfersOut = mergedMonths[k].envelopeTransfersOut && typeof mergedMonths[k].envelopeTransfersOut === "object" ? mergedMonths[k].envelopeTransfersOut : {};
+          }
+
+          const defs = Array.isArray(parsed.envelopeDefinitions) && parsed.envelopeDefinitions.length > 0
+            ? parsed.envelopeDefinitions.map((d, i) => ({
+                id: String(d.id || "env-" + i),
+                name: String(d.name || "Enveloppe"),
+                monthlyCapCents: Number(d.monthlyCapCents) || 0,
+                goalCents: Number(d.goalCents) || 0
+              }))
+            : cloneData(defaultState.envelopeDefinitions);
+
+          const validTabs = ["page-today", "page-income", "page-envelopes", "page-year"];
+          return {
+            activeMonth: MONTH_KEYS.includes(parsed.activeMonth) ? parsed.activeMonth : realCurrentMonth,
+            activeTab: validTabs.includes(parsed.activeTab) ? parsed.activeTab : "page-today",
+            expandedEnvelopeId: parsed.expandedEnvelopeId || null,
+            initialSavingsCents: Number(parsed.initialSavingsCents) || 0,
+            envelopeDefinitions: defs,
+            months: mergedMonths
+          };
+        } catch {
+          return cloneData(defaultState);
+        }
+      }
+
+      let state = loadState();
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      }
+
+      function getMonthIncomeCents(m) {
+        const reg = (m.regularIncomes || []).reduce((s, x) => s + (Number(x.amountCents) || 0), 0);
+        const oth = (m.otherIncomes || []).reduce((s, x) => s + (Number(x.amountCents) || 0), 0);
+        return reg + (Number(m.variableSalaryCents) || 0) + oth;
+      }
+      function getMonthFixedCents(m) { return (m.fixedExpenses || []).reduce((s, x) => s + (Number(x.amountCents) || 0), 0); }
+      function getMonthSpentCents(m) { return (m.transactions || []).reduce((s, t) => s + (Number(t.amountCents) || 0), 0); }
+
+      function computeTimeline(includeFutureInRealBalance) {
+        const envCarryMap = {};
+        for (const env of state.envelopeDefinitions) envCarryMap[env.id] = 0;
+
+        let runningCashCents = Number(state.initialSavingsCents) || 0;
+        const timeline = {};
+
+        MONTH_KEYS.forEach((ym, index) => {
+          const m = state.months[ym];
+          const unlocked = includeFutureInRealBalance || isMonthUnlocked(ym, realCurrentMonth);
+          const prevCarryCash = index === 0 ? (Number(state.initialSavingsCents) || 0) : runningCashCents;
+          const rawIncomeCents = getMonthIncomeCents(m);
+          const rawFixedCents = getMonthFixedCents(m);
+          const rawSpentCents = getMonthSpentCents(m);
+
+          const incomeCents = unlocked ? rawIncomeCents : 0;
+          const fixedCents = unlocked ? rawFixedCents : 0;
+          const spentCents = unlocked ? rawSpentCents : 0;
+          const availablePoolCents = prevCarryCash + incomeCents - fixedCents;
+
+          const envelopesState = state.envelopeDefinitions.map((env) => {
+            const carryoverCents = envCarryMap[env.id] || 0;
+            const rawAddedCents = Number(m.envelopeAllocations?.[env.id]) || 0;
+            const rawTrInCents = Number(m.envelopeTransfersIn?.[env.id]) || 0;
+            const rawTrOutCents = Number(m.envelopeTransfersOut?.[env.id]) || 0;
+            const rawEnvSpentCents = (m.transactions || [])
+              .filter((t) => t.envId === env.id)
+              .reduce((s, t) => s + (Number(t.amountCents) || 0), 0);
+
+            const addedCents = unlocked ? rawAddedCents : 0;
+            const trInCents = unlocked ? rawTrInCents : 0;
+            const trOutCents = unlocked ? rawTrOutCents : 0;
+            const envSpentCents = unlocked ? rawEnvSpentCents : 0;
+            const totalCents = carryoverCents + (addedCents + trInCents - trOutCents) - envSpentCents;
+
+            return {
+              id: env.id, name: env.name, monthlyCapCents: env.monthlyCapCents || 0, goalCents: env.goalCents || 0,
+              carryoverCents, addedCents, spentCents: envSpentCents, totalCents,
+              plannedAddedCents: rawAddedCents, plannedSpentCents: rawEnvSpentCents
+            };
+          });
+
+          const totalAddedThisMonth = envelopesState.reduce((s, e) => s + e.addedCents, 0);
+          const totalInEnvelopesEnd = envelopesState.reduce((s, e) => s + e.totalCents, 0);
+          const toAssignCents = availablePoolCents - totalAddedThisMonth;
+          const realBalanceCents = availablePoolCents - totalAddedThisMonth - spentCents;
+
+          const plannedOutflowCents = rawFixedCents + rawSpentCents;
+          const plannedNetMonthCents = rawIncomeCents - plannedOutflowCents;
+
+          timeline[ym] = {
+            monthKey: ym, unlocked, prevCarryCash, incomeCents, fixedCents, spentCents,
+            plannedIncomeCents: rawIncomeCents, plannedFixedCents: rawFixedCents,
+            plannedSpentCents: rawSpentCents, plannedOutflowCents, plannedNetMonthCents,
+            availablePoolCents, totalAddedThisMonth, totalInEnvelopesEnd,
+            toAssignCents, realBalanceCents, envelopes: envelopesState
+          };
+
+          for (const e of envelopesState) envCarryMap[e.id] = e.totalCents;
+          runningCashCents = availablePoolCents - totalAddedThisMonth - spentCents;
+        });
+        return timeline;
+      }
+
+      function switchTab(tabId) {
+        const validTabs = ["page-today", "page-income", "page-envelopes", "page-year"];
+        const target = validTabs.includes(tabId) ? tabId : "page-today";
+        state.activeTab = target;
+        saveState();
+        document.querySelectorAll(".tab-page").forEach((el) => el.classList.toggle("active", el.id === target));
+        document.querySelectorAll(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === target));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function escapeHtml(str) {
+        return String(str || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+      }
+
+      function renderAll() {
+        try {
+          saveState();
+          const effectiveTimeline = computeTimeline(false);
+          const plannedTimeline = computeTimeline(true);
+          const ym = state.activeMonth;
+          const m = state.months[ym];
+          const isFuturePreview = !isMonthUnlocked(ym, realCurrentMonth);
+
+          const currentRealSnap = effectiveTimeline[realCurrentMonth];
+          const realBalEl = document.getElementById("realBalanceDisplay");
+          realBalEl.textContent = formatEur(currentRealSnap.realBalanceCents);
+          realBalEl.classList.toggle("negative", currentRealSnap.realBalanceCents < 0);
+
+          document.getElementById("currentMonthLabel").textContent = formatMonthLabel(ym);
+          const modeBadge = document.getElementById("monthModeBadge");
+          const futureBanner = document.getElementById("futureMonthBanner");
+          const jumpBtn = document.getElementById("jumpTodayMonthBtn");
+
+          if (isFuturePreview) {
+            modeBadge.textContent = "Pré-remplissage (verrouillé)";
+            modeBadge.className = "chip-status future";
+            jumpBtn.style.display = "inline-block";
+            jumpBtn.textContent = `Mois actuel (${formatMonthLabel(realCurrentMonth).split(" ")[0]})`;
+            const pSnap = plannedTimeline[ym];
+            futureBanner.style.display = "block";
+            futureBanner.textContent = `Pré-remplissage pour ${formatMonthLabel(ym)} : ces montants (${formatEur(pSnap.plannedIncomeCents)} prévus) n'entreront dans ton solde réel disponible qu'à partir du 1er jour de ce mois.`;
+          } else {
+            modeBadge.textContent = ym === realCurrentMonth ? "Mois en cours" : "Mois passé";
+            modeBadge.className = "chip-status";
+            jumpBtn.style.display = ym === realCurrentMonth ? "none" : "inline-block";
+            jumpBtn.textContent = "Mois en cours";
+            futureBanner.style.display = "none";
+          }
+
+          const viewSnap = isFuturePreview ? plannedTimeline[ym] : effectiveTimeline[ym];
+          const alertEl = document.getElementById("overLimitAlert");
+          if (viewSnap.toAssignCents < 0) {
+            alertEl.style.display = "block";
+            alertEl.textContent = `Attention : tu as alloué ${formatEur(Math.abs(viewSnap.toAssignCents))} de plus que le solde disponible après charges fixes sur ${formatMonthLabel(ym)}.`;
+          } else {
+            alertEl.style.display = "none";
+          }
+
+          document.getElementById("toAssignLabel").textContent = isFuturePreview ? "Reste à répartir (prévu)" : "Reste à répartir";
+          const toAssignEl = document.getElementById("toAssignDisplay");
+          toAssignEl.textContent = formatEur(viewSnap.toAssignCents);
+          toAssignEl.classList.toggle("negative", viewSnap.toAssignCents < 0);
+
+          const shownIncome = isFuturePreview ? viewSnap.plannedIncomeCents : viewSnap.incomeCents;
+          const shownFixed = isFuturePreview ? viewSnap.plannedFixedCents : viewSnap.fixedCents;
+          const shownSpent = isFuturePreview ? viewSnap.plannedSpentCents : viewSnap.spentCents;
+
+          document.getElementById("afterFixedSub").textContent = `Revenus : ${formatEur(shownIncome)} • Fixes : ${formatEur(shownFixed)}`;
+          document.getElementById("totalEnvelopesDisplay").textContent = formatEur(viewSnap.totalInEnvelopesEnd);
+          document.getElementById("spentThisMonthDisplay").textContent = formatEur(shownSpent);
+          document.getElementById("fixedThisMonthSub").textContent = `Charges fixes : ${formatEur(shownFixed)}`;
+          document.getElementById("toAssignPill").textContent = `Reste à répartir : ${formatEur(viewSnap.toAssignCents)}`;
+
+          const selectEl = document.getElementById("quickSpendEnvelope");
+          const prevQuick = selectEl.value;
+          selectEl.innerHTML = "";
+          const fromSel = document.getElementById("transferFromSelect");
+          const toSel = document.getElementById("transferToSelect");
+          const prevFrom = fromSel.value;
+          const prevTo = toSel.value;
+          fromSel.innerHTML = "";
+          toSel.innerHTML = "";
+
+          viewSnap.envelopes.forEach((env) => {
+            const opt = document.createElement("option");
+            opt.value = env.id; opt.textContent = `${env.name} (${formatEur(env.totalCents)})`;
+            selectEl.appendChild(opt);
+
+            const o1 = document.createElement("option");
+            o1.value = env.id; o1.textContent = `De : ${env.name} (${formatEur(env.totalCents)})`;
+            fromSel.appendChild(o1);
+
+            const o2 = document.createElement("option");
+            o2.value = env.id; o2.textContent = `Vers : ${env.name} (${formatEur(env.totalCents)})`;
+            toSel.appendChild(o2);
+          });
+          if (prevQuick && viewSnap.envelopes.some((e) => e.id === prevQuick)) selectEl.value = prevQuick;
+          if (prevFrom && viewSnap.envelopes.some((e) => e.id === prevFrom)) fromSel.value = prevFrom;
+          if (prevTo && viewSnap.envelopes.some((e) => e.id === prevTo)) toSel.value = prevTo;
+          else if (viewSnap.envelopes.length > 1) toSel.selectedIndex = 1;
+
+          const txList = document.getElementById("monthTransactionsList");
+          document.getElementById("txCountBadge").textContent = `${m.transactions.length} opération${m.transactions.length > 1 ? "s" : ""}`;
+          txList.innerHTML = "";
+          if (m.transactions.length === 0) {
+            txList.innerHTML = `<div class="empty-state">Aucune dépense enregistrée sur ${escapeHtml(formatMonthLabel(ym))}.</div>`;
+          } else {
+            [...m.transactions].reverse().forEach((tx) => {
+              const row = document.createElement("div");
+              row.className = "row-item";
+              row.innerHTML = `
+                <div>
+                  <div class="row-title">${escapeHtml(tx.label || tx.envName)}</div>
+                  <div class="row-sub">${escapeHtml(tx.envName)} • ${escapeHtml(tx.date || "")}</div>
+                </div>
+                <div class="row-amount">- ${formatEur(tx.amountCents)}</div>
+              `;
+              const delBtn = document.createElement("button");
+              delBtn.type = "button"; delBtn.className = "btn-ghost"; delBtn.textContent = "✕";
+              delBtn.addEventListener("click", () => {
+                m.transactions = m.transactions.filter((item) => item.id !== tx.id);
+                renderAll();
+              });
+              row.appendChild(delBtn);
+              txList.appendChild(row);
+            });
+          }
+
+          document.getElementById("initialSavingsInput").value = ((Number(state.initialSavingsCents) || 0) / 100).toFixed(2);
+          document.getElementById("variableSalaryInput").value = ((Number(m.variableSalaryCents) || 0) / 100).toFixed(2);
+
+          const regContainer = document.getElementById("regularIncomesContainer");
+          regContainer.innerHTML = "";
+          m.regularIncomes.forEach((item, idx) => {
+            const box = document.createElement("div");
+            box.className = "field-box";
+            const nameInput = document.createElement("input");
+            nameInput.type = "text"; nameInput.className = "name-input"; nameInput.value = item.name;
+            nameInput.addEventListener("change", (e) => {
+              const newName = e.target.value.trim() || `Revenu régulier ${idx + 1}`;
+              for (const k of MONTH_KEYS) {
+                if (state.months[k].regularIncomes[idx]) state.months[k].regularIncomes[idx].name = newName;
+              }
+              renderAll();
+            });
+            const amtInput = document.createElement("input");
+            amtInput.type = "number"; amtInput.step = "0.01"; amtInput.min = "0";
+            amtInput.value = ((Number(item.amountCents) || 0) / 100).toFixed(2);
+            amtInput.addEventListener("change", (e) => {
+              m.regularIncomes[idx].amountCents = Math.max(0, toCents(e.target.value));
+              renderAll();
+            });
+            box.appendChild(nameInput); box.appendChild(amtInput);
+            regContainer.appendChild(box);
+          });
+
+          const otherList = document.getElementById("otherIncomesList");
+          otherList.innerHTML = "";
+          m.otherIncomes.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "row-item";
+            row.innerHTML = `<div class="row-title">${escapeHtml(item.label)}</div><div class="row-amount">+ ${formatEur(item.amountCents)}</div>`;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button"; delBtn.className = "btn-ghost"; delBtn.textContent = "✕";
+            delBtn.addEventListener("click", () => { m.otherIncomes = m.otherIncomes.filter((x) => x.id !== item.id); renderAll(); });
+            row.appendChild(delBtn); otherList.appendChild(row);
+          });
+
+          const fixedList = document.getElementById("fixedExpensesList");
+          fixedList.innerHTML = "";
+          m.fixedExpenses.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "row-item";
+            row.innerHTML = `<div class="row-title">${escapeHtml(item.label)}</div><div class="row-amount">- ${formatEur(item.amountCents)}</div>`;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button"; delBtn.className = "btn-ghost"; delBtn.textContent = "✕";
+            delBtn.addEventListener("click", () => { m.fixedExpenses = m.fixedExpenses.filter((x) => x.id !== item.id); renderAll(); });
+            row.appendChild(delBtn); fixedList.appendChild(row);
+          });
+
+          const envList = document.getElementById("envelopesList");
+          envList.innerHTML = "";
+          viewSnap.envelopes.forEach((env) => {
+            const isOpen = state.expandedEnvelopeId === env.id;
+            const item = document.createElement("div");
+            item.className = `envelope-item${isOpen ? " open" : ""}`;
+
+            const rawAllocThisMonth = Number(m.envelopeAllocations?.[env.id]) || 0;
+            const shownAdded = isFuturePreview ? env.plannedAddedCents : env.addedCents;
+            const shownEnvSpent = isFuturePreview ? env.plannedSpentCents : env.spentCents;
+            const cap = env.monthlyCapCents || 0;
+            const goal = env.goalCents || 0;
+
+            const goalPct = goal > 0 ? Math.max(0, Math.min(100, Math.round((Math.max(0, env.totalCents) / goal) * 100))) : 0;
+            const capPct = cap > 0 ? Math.min(100, Math.round((shownEnvSpent / cap) * 100)) : 0;
+            const capFillClass = cap > 0 ? (shownEnvSpent > cap ? "over" : (capPct >= 80 ? "near" : "")) : "";
+
+            const summaryBtn = document.createElement("button");
+            summaryBtn.type = "button";
+            summaryBtn.className = "envelope-summary";
+            summaryBtn.innerHTML = `
+              <div class="envelope-summary-top">
+                <div class="envelope-title-wrap">
+                  <span class="envelope-chevron">▶</span>
+                  <span class="envelope-name">${escapeHtml(env.name)}</span>
+                </div>
+                <div class="row-amount" style="color: ${env.totalCents < 0 ? "var(--alert-text)" : "var(--mint-strong)"}">
+                  ${formatEur(env.totalCents)}
+                </div>
+              </div>
+              ${goal > 0 ? `
+                <div class="envelope-goal-mini">
+                  <div class="progress-track">
+                    <div class="progress-fill ${goalPct >= 100 ? "goal-done" : "goal"}" style="width: ${goalPct}%;"></div>
+                  </div>
+                  <span class="envelope-goal-pct">${goalPct}% • obj. ${formatEur(goal)}</span>
+                </div>
+              ` : ""}
+            `;
+            summaryBtn.addEventListener("click", () => {
+              state.expandedEnvelopeId = state.expandedEnvelopeId === env.id ? null : env.id;
+              renderAll();
+            });
+
+            const details = document.createElement("div");
+            details.className = "envelope-details";
+            details.innerHTML = `
+              <div class="settings-grid">
+                <label class="mini-setting">
+                  <span>Objectif €</span>
+                  <input id="goal-${env.id}" type="number" step="0.01" min="0" value="${(goal / 100).toFixed(2)}" placeholder="0 = aucun" />
+                </label>
+                <label class="mini-setting">
+                  <span>Plafond/mois €</span>
+                  <input id="cap-${env.id}" type="number" step="0.01" min="0" value="${(cap / 100).toFixed(2)}" placeholder="0 = aucun" />
+                </label>
+              </div>
+              ${goal > 0 ? `
+                <div class="progress-label-row">
+                  <span>Objectif à atteindre : ${formatEur(Math.max(0, env.totalCents))} / ${formatEur(goal)}</span>
+                  <strong>${goalPct}%</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill ${goalPct >= 100 ? "goal-done" : "goal"}" style="width: ${goalPct}%;"></div>
+                </div>
+              ` : ""}
+              ${cap > 0 ? `
+                <div class="progress-label-row">
+                  <span>Dépensé ce mois : ${formatEur(shownEnvSpent)} / Plafond ${formatEur(cap)}</span>
+                  <strong>${capPct}%</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill ${capFillClass}" style="width: ${capPct}%;"></div>
+                </div>
+              ` : ""}
+              <div class="envelope-breakdown">
+                <div><span>Report mois préc.</span><strong>${formatEur(env.carryoverCents)}</strong></div>
+                <div><span>Ajouté ce mois</span><strong>+ ${formatEur(shownAdded)}</strong></div>
+                <div><span>Dépensé ce mois</span><strong>- ${formatEur(shownEnvSpent)}</strong></div>
+              </div>
+            `;
+
+            details.querySelector(`#goal-${env.id}`).addEventListener("change", (e) => {
+              const defObj = state.envelopeDefinitions.find((d) => d.id === env.id);
+              if (defObj) { defObj.goalCents = Math.max(0, toCents(e.target.value)); renderAll(); }
+            });
+            details.querySelector(`#cap-${env.id}`).addEventListener("change", (e) => {
+              const defObj = state.envelopeDefinitions.find((d) => d.id === env.id);
+              if (defObj) { defObj.monthlyCapCents = Math.max(0, toCents(e.target.value)); renderAll(); }
+            });
+
+            const actions = document.createElement("div");
+            actions.className = "envelope-actions";
+
+            const allocInput = document.createElement("input");
+            allocInput.type = "number"; allocInput.step = "0.01"; allocInput.min = "0"; allocInput.placeholder = "Ajouter €";
+            const allocBtn = document.createElement("button");
+            allocBtn.type = "button"; allocBtn.className = "btn-primary"; allocBtn.textContent = "+ Allouer";
+            allocBtn.addEventListener("click", () => {
+              const addCents = Math.max(0, toCents(allocInput.value));
+              if (addCents <= 0) return;
+              const currentViewSnap = (isFuturePreview ? computeTimeline(true) : computeTimeline(false))[ym];
+              if (addCents > currentViewSnap.toAssignCents) {
+                alert(`Montant supérieur au reste à répartir sur ce mois (${formatEur(Math.max(0, currentViewSnap.toAssignCents))}).`);
+                return;
+              }
+              m.envelopeAllocations[env.id] = (Number(m.envelopeAllocations[env.id]) || 0) + addCents;
+              allocInput.value = "";
+              renderAll();
+            });
+
+            const spendInput = document.createElement("input");
+            spendInput.type = "number"; spendInput.step = "0.01"; spendInput.min = "0"; spendInput.placeholder = "Dépense €";
+            const spendBtn = document.createElement("button");
+            spendBtn.type = "button"; spendBtn.className = "btn-rose"; spendBtn.textContent = "Dépenser";
+            spendBtn.addEventListener("click", () => {
+              const spCents = Math.max(0, toCents(spendInput.value));
+              if (spCents <= 0) return;
+              m.transactions.push({
+                id: "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6),
+                envId: env.id, envName: env.name, label: env.name, amountCents: spCents,
+                date: new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
+              });
+              spendInput.value = "";
+              renderAll();
+            });
+
+            actions.appendChild(allocInput); actions.appendChild(allocBtn);
+            actions.appendChild(spendInput); actions.appendChild(spendBtn);
+            details.appendChild(actions);
+
+            const correctBar = document.createElement("div");
+            correctBar.className = "envelope-correct-bar";
+            const correctLeft = document.createElement("div");
+            correctLeft.className = "envelope-correct-left";
+
+            const removeAllocInput = document.createElement("input");
+            removeAllocInput.type = "number"; removeAllocInput.step = "0.01"; removeAllocInput.min = "0";
+            removeAllocInput.placeholder = "Retirer €";
+
+            const removeAllocBtn = document.createElement("button");
+            removeAllocBtn.type = "button"; removeAllocBtn.className = "btn-ghost"; removeAllocBtn.textContent = "− Retirer";
+            removeAllocBtn.disabled = rawAllocThisMonth <= 0;
+            removeAllocBtn.addEventListener("click", () => {
+              const remCents = Math.max(0, toCents(removeAllocInput.value));
+              if (remCents <= 0) return;
+              const actualRem = Math.min(rawAllocThisMonth, remCents);
+              m.envelopeAllocations[env.id] = Math.max(0, rawAllocThisMonth - actualRem);
+              removeAllocInput.value = "";
+              renderAll();
+            });
+
+            const clearAllocBtn = document.createElement("button");
+            clearAllocBtn.type = "button"; clearAllocBtn.className = "btn-ghost"; clearAllocBtn.textContent = "Annuler allocation";
+            clearAllocBtn.disabled = rawAllocThisMonth <= 0;
+            clearAllocBtn.addEventListener("click", () => {
+              if (rawAllocThisMonth <= 0) return;
+              m.envelopeAllocations[env.id] = 0;
+              renderAll();
+            });
+
+            correctLeft.appendChild(removeAllocInput);
+            correctLeft.appendChild(removeAllocBtn);
+            correctBar.appendChild(correctLeft);
+            correctBar.appendChild(clearAllocBtn);
+            details.appendChild(correctBar);
+
+            item.appendChild(summaryBtn);
+            item.appendChild(details);
+            envList.appendChild(item);
+          });
+
+          const tbody = document.getElementById("yearOverviewBody");
+          tbody.innerHTML = "";
+          MONTH_KEYS.forEach((k) => {
+            const p = plannedTimeline[k];
+            const unlockedK = isMonthUnlocked(k, realCurrentMonth);
+            const net = p.plannedNetMonthCents;
+            let pillClass = "even", pillText = "Équilibre (0,00 €)";
+            if (!unlockedK && p.plannedIncomeCents === 0 && p.plannedOutflowCents === 0) {
+              pillClass = "locked"; pillText = "À venir";
+            } else if (net > 0) {
+              pillClass = "surplus"; pillText = `+${formatEur(net)} gagné`;
+            } else if (net < 0) {
+              pillClass = "deficit"; pillText = `${formatEur(net)} en trop`;
+            }
+            const tr = document.createElement("tr");
+            if (k === ym) tr.classList.add("active-month-row");
+            tr.style.cursor = "pointer";
+            tr.innerHTML = `
+              <td>${escapeHtml(formatMonthLabel(k))}</td>
+              <td>${formatEur(p.plannedIncomeCents)}</td>
+              <td>${formatEur(p.plannedOutflowCents)}</td>
+              <td><span class="balance-pill ${pillClass}">${escapeHtml(pillText)}</span></td>
+            `;
+            tr.addEventListener("click", () => { state.activeMonth = k; renderAll(); switchTab("page-today"); });
+            tbody.appendChild(tr);
+          });
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById("prevMonthBtn").addEventListener("click", () => {
+        const idx = MONTH_KEYS.indexOf(state.activeMonth);
+        if (idx > 0) { state.activeMonth = MONTH_KEYS[idx - 1]; renderAll(); }
+      });
+      document.getElementById("nextMonthBtn").addEventListener("click", () => {
+        const idx = MONTH_KEYS.indexOf(state.activeMonth);
+        if (idx < MONTH_KEYS.length - 1) { state.activeMonth = MONTH_KEYS[idx + 1]; renderAll(); }
+      });
+      document.getElementById("jumpTodayMonthBtn").addEventListener("click", () => {
+        state.activeMonth = realCurrentMonth; renderAll();
+      });
+
+      document.getElementById("quickSpendForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const envId = document.getElementById("quickSpendEnvelope").value;
+        const noteEl = document.getElementById("quickSpendNote");
+        const amtEl = document.getElementById("quickSpendAmount");
+        const amtCents = toCents(amtEl.value);
+        if (!envId || amtCents <= 0) return;
+        const envObj = state.envelopeDefinitions.find((x) => x.id === envId);
+        state.months[state.activeMonth].transactions.push({
+          id: "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6),
+          envId, envName: envObj ? envObj.name : "Enveloppe",
+          label: noteEl.value.trim() || (envObj ? envObj.name : "Dépense"),
+          amountCents: amtCents,
+          date: new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
+        });
+        noteEl.value = ""; amtEl.value = ""; renderAll();
+      });
+
+      document.getElementById("transferEnvelopeForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fromId = document.getElementById("transferFromSelect").value;
+        const toId = document.getElementById("transferToSelect").value;
+        const amtInput = document.getElementById("transferAmountInput");
+        const amtCents = toCents(amtInput.value);
+        if (!fromId || !toId || amtCents <= 0) return;
+        if (fromId === toId) { alert("Choisis deux enveloppes différentes."); return; }
+        const isFuture = !isMonthUnlocked(state.activeMonth, realCurrentMonth);
+        const snap = (isFuture ? computeTimeline(true) : computeTimeline(false))[state.activeMonth];
+        const fromEnv = snap.envelopes.find((x) => x.id === fromId);
+        if (!fromEnv || amtCents > fromEnv.totalCents) {
+          alert(`Solde insuffisant dans l'enveloppe source (${formatEur(Math.max(0, fromEnv ? fromEnv.totalCents : 0))}).`);
+          return;
+        }
+        const m = state.months[state.activeMonth];
+        m.envelopeTransfersOut[fromId] = (Number(m.envelopeTransfersOut[fromId]) || 0) + amtCents;
+        m.envelopeTransfersIn[toId] = (Number(m.envelopeTransfersIn[toId]) || 0) + amtCents;
+        amtInput.value = ""; renderAll();
+      });
+
+      document.getElementById("initialSavingsInput").addEventListener("change", (e) => {
+        state.initialSavingsCents = Math.max(0, toCents(e.target.value)); renderAll();
+      });
+      document.getElementById("variableSalaryInput").addEventListener("change", (e) => {
+        state.months[state.activeMonth].variableSalaryCents = Math.max(0, toCents(e.target.value)); renderAll();
+      });
+
+      document.getElementById("addOtherIncomeForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const labelEl = document.getElementById("otherIncomeLabel");
+        const amtEl = document.getElementById("otherIncomeAmount");
+        const amtCents = toCents(amtEl.value);
+        if (!labelEl.value.trim() || amtCents <= 0) return;
+        state.months[state.activeMonth].otherIncomes.push({ id: "oth-" + Date.now(), label: labelEl.value.trim(), amountCents: amtCents });
+        labelEl.value = ""; amtEl.value = ""; renderAll();
+      });
+
+      document.getElementById("addFixedExpenseForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const labelEl = document.getElementById("fixedExpenseLabel");
+        const amtEl = document.getElementById("fixedExpenseAmount");
+        const amtCents = toCents(amtEl.value);
+        if (!labelEl.value.trim() || amtCents <= 0) return;
+        state.months[state.activeMonth].fixedExpenses.push({ id: "fix-" + Date.now(), label: labelEl.value.trim(), amountCents: amtCents });
+        labelEl.value = ""; amtEl.value = ""; renderAll();
+      });
+
+      document.getElementById("addEnvelopeForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById("newEnvelopeName");
+        const initEl = document.getElementById("newEnvelopeInitial");
+        const name = nameEl.value.trim();
+        if (!name) return;
+        const initCents = Math.max(0, toCents(initEl.value));
+        const isFuture = !isMonthUnlocked(state.activeMonth, realCurrentMonth);
+        const snap = (isFuture ? computeTimeline(true) : computeTimeline(false))[state.activeMonth];
+        if (initCents > snap.toAssignCents) {
+          alert(`Montant supérieur au reste à répartir sur ce mois (${formatEur(Math.max(0, snap.toAssignCents))}).`);
+          return;
+        }
+        const newId = "env-" + Date.now();
+        state.envelopeDefinitions.push({ id: newId, name, monthlyCapCents: 0, goalCents: 0 });
+        if (initCents > 0) state.months[state.activeMonth].envelopeAllocations[newId] = initCents;
+        state.expandedEnvelopeId = newId;
+        nameEl.value = ""; initEl.value = ""; renderAll();
+      });
+
+      document.getElementById("exportBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "mon-budget-pastel-v7.json"; a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      const importFileInput = document.getElementById("importFileInput");
+      document.getElementById("importBtn").addEventListener("click", () => importFileInput.click());
+      importFileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            localStorage.setItem(STORAGE_KEY, String(reader.result || ""));
+            state = loadState();
+            renderAll();
+          } catch {
+            alert("Fichier JSON invalide.");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        if (confirm("Réinitialiser toutes les données de tous les mois ?")) {
+          state = cloneData(defaultState);
+          renderAll();
+        }
+      });
+
+      switchTab(state.activeTab);
+      renderAll();
+    })();
   </script>
 </body>
 </html>
