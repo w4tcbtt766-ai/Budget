@@ -192,6 +192,9 @@
     .envelope-goal-mini { width: 100%; display: flex; align-items: center; gap: 8px; }
     .envelope-goal-mini .progress-track { flex: 1; margin-bottom: 0; height: 7px; }
     .envelope-goal-pct { font-size: 0.72rem; font-weight: 700; color: var(--lavender-strong); white-space: nowrap; }
+    .envelope-cap-pct { font-size: 0.72rem; font-weight: 700; color: var(--peach-strong); white-space: nowrap; }
+    .envelope-cap-pct.near { color: var(--peach-strong); }
+    .envelope-cap-pct.over { color: var(--alert-text); }
 
     .envelope-details { display: none; padding: 0 13px 13px; border-top: 1px solid var(--border); background: var(--surface-alt); }
     .envelope-item.open .envelope-details { display: block; padding-top: 11px; }
@@ -492,7 +495,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "pastel_budget_multimonth_v9";
+      const STORAGE_KEY = "pastel_budget_multimonth_v10";
 
       const MONTH_KEYS = [
         "2026-12", "2027-01", "2027-02", "2027-03",
@@ -568,6 +571,7 @@
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY)
+            || localStorage.getItem("pastel_budget_multimonth_v9")
             || localStorage.getItem("pastel_budget_multimonth_v8")
             || localStorage.getItem("pastel_budget_multimonth_v7")
             || localStorage.getItem("pastel_budget_multimonth_v6")
@@ -953,7 +957,14 @@
                   </div>
                   <span class="envelope-goal-pct">${goalPct}% • obj. ${formatEur(goal)}</span>
                 </div>
-              ` : ""}
+              ` : (cap > 0 ? `
+                <div class="envelope-goal-mini">
+                  <div class="progress-track">
+                    <div class="progress-fill ${capFillClass}" style="width: ${capPct}%;"></div>
+                  </div>
+                  <span class="envelope-cap-pct ${shownEnvSpent > cap ? "over" : (capPct >= 80 ? "near" : "")}">${formatEur(shownEnvSpent)} / ${formatEur(cap)}</span>
+                </div>
+              ` : "")}
             `;
             summaryBtn.addEventListener("click", () => {
               state.expandedEnvelopeId = state.expandedEnvelopeId === env.id ? null : env.id;
@@ -1263,7 +1274,7 @@
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = url; a.download = "mon-budget-pastel-v9.json"; a.click();
+        a.href = url; a.download = "mon-budget-pastel-v10.json"; a.click();
         URL.revokeObjectURL(url);
       });
 
