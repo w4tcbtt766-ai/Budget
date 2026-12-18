@@ -167,9 +167,19 @@
     }
     .envelope-item.open { border-color: var(--lavender-strong); background: #ffffff; box-shadow: 0 6px 18px rgba(110, 89, 173, 0.08); }
 
+    .envelope-header-row {
+      display: flex; align-items: stretch; justify-content: space-between; gap: 4px;
+    }
     .envelope-summary {
-      width: 100%; background: transparent; border: none; padding: 12px 13px;
+      flex: 1; min-width: 0; background: transparent; border: none; padding: 12px 10px 12px 13px;
       text-align: left; display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+    }
+    .envelope-order-btns {
+      display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 8px 6px 0;
+    }
+    .order-btn {
+      padding: 3px 7px; font-size: 0.74rem; line-height: 1; border-radius: 8px;
+      background: var(--surface-soft); color: var(--muted);
     }
     .envelope-summary-top { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .envelope-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -183,6 +193,13 @@
 
     .envelope-details { display: none; padding: 0 13px 13px; border-top: 1px solid var(--border); background: var(--surface-alt); }
     .envelope-item.open .envelope-details { display: block; padding-top: 11px; }
+
+    .rename-row {
+      display: flex; gap: 6px; align-items: center; margin-bottom: 9px;
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 9px;
+    }
+    .rename-row label { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+    .rename-row input { padding: 5px 8px; font-size: 0.85rem; }
 
     .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 9px; }
     @media (max-width: 480px) { .settings-grid { grid-template-columns: 1fr; } }
@@ -262,7 +279,7 @@
         <img class="app-logo-mini" alt="Icône budget" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23f3eadc'/%3E%3Crect x='170' y='88' width='172' height='26' rx='13' fill='%23c9186b'/%3E%3Ccircle cx='358' cy='101' r='22' fill='%23ffbe0b'/%3E%3Cellipse cx='256' cy='286' rx='148' ry='118' fill='%23ff2e93'/%3E%3Ccircle cx='378' cy='276' r='44' fill='%23ff70b8'/%3E%3Ccircle cx='366' cy='272' r='8' fill='%239d024c'/%3E%3Ccircle cx='392' cy='272' r='8' fill='%239d024c'/%3E%3Ccircle cx='316' cy='242' r='12' fill='%232b1422'/%3E%3Cpath d='M108 276 Q64 246 84 212 Q100 186 122 208' fill='none' stroke='%23d90467' stroke-width='16' stroke-linecap='round'/%3E%3Crect x='156' y='382' width='36' height='52' rx='14' fill='%23d90467'/%3E%3Crect x='316' y='382' width='36' height='52' rx='14' fill='%23d90467'/%3E%3C/svg%3E" />
         <div class="brand">
           <h1>Mes Enveloppes</h1>
-          <p>Multi-mois • Rectification • Objectifs</p>
+          <p>Multi-mois • Tri & renommage • Objectifs</p>
         </div>
       </div>
       <div class="total-pill" title="Solde réel disponible à la date d'aujourd'hui">
@@ -387,7 +404,7 @@
           <span class="badge lavender" id="toAssignPill">Reste à répartir : 0,00 €</span>
         </div>
         <p class="muted-note" style="margin-top: 0; margin-bottom: 11px;">
-          Appuie sur une enveloppe pour déplier le détail, allouer, rectifier (− Retirer / Annuler allocation) ou fixer un objectif.
+          Utilise <strong>↑ / ↓</strong> pour classer, ou clique sur une enveloppe pour la renommer, allouer, rectifier ou fixer un objectif.
         </p>
 
         <div id="envelopesList"></div>
@@ -466,7 +483,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "pastel_budget_multimonth_v7";
+      const STORAGE_KEY = "pastel_budget_multimonth_v8";
 
       const MONTH_KEYS = [
         "2026-12", "2027-01", "2027-02", "2027-03",
@@ -542,6 +559,7 @@
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY)
+            || localStorage.getItem("pastel_budget_multimonth_v7")
             || localStorage.getItem("pastel_budget_multimonth_v6")
             || localStorage.getItem("pastel_budget_multimonth_v5")
             || localStorage.getItem("pastel_budget_multimonth_v4")
@@ -600,6 +618,15 @@
       }
       function getMonthFixedCents(m) { return (m.fixedExpenses || []).reduce((s, x) => s + (Number(x.amountCents) || 0), 0); }
       function getMonthSpentCents(m) { return (m.transactions || []).reduce((s, t) => s + (Number(t.amountCents) || 0), 0); }
+
+      function moveEnvelope(index, delta) {
+        const targetIndex = index + delta;
+        if (targetIndex < 0 || targetIndex >= state.envelopeDefinitions.length) return;
+        const arr = state.envelopeDefinitions;
+        const [moved] = arr.splice(index, 1);
+        arr.splice(targetIndex, 0, moved);
+        renderAll();
+      }
 
       function computeTimeline(includeFutureInRealBalance) {
         const envCarryMap = {};
@@ -773,12 +800,14 @@
             txList.innerHTML = `<div class="empty-state">Aucune dépense enregistrée sur ${escapeHtml(formatMonthLabel(ym))}.</div>`;
           } else {
             [...m.transactions].reverse().forEach((tx) => {
+              const envDef = state.envelopeDefinitions.find((d) => d.id === tx.envId);
+              const envDisplay = envDef ? envDef.name : tx.envName;
               const row = document.createElement("div");
               row.className = "row-item";
               row.innerHTML = `
                 <div>
-                  <div class="row-title">${escapeHtml(tx.label || tx.envName)}</div>
-                  <div class="row-sub">${escapeHtml(tx.envName)} • ${escapeHtml(tx.date || "")}</div>
+                  <div class="row-title">${escapeHtml(tx.label || envDisplay)}</div>
+                  <div class="row-sub">${escapeHtml(envDisplay)} • ${escapeHtml(tx.date || "")}</div>
                 </div>
                 <div class="row-amount">- ${formatEur(tx.amountCents)}</div>
               `;
@@ -847,7 +876,7 @@
 
           const envList = document.getElementById("envelopesList");
           envList.innerHTML = "";
-          viewSnap.envelopes.forEach((env) => {
+          viewSnap.envelopes.forEach((env, idx) => {
             const isOpen = state.expandedEnvelopeId === env.id;
             const item = document.createElement("div");
             item.className = `envelope-item${isOpen ? " open" : ""}`;
@@ -861,6 +890,9 @@
             const goalPct = goal > 0 ? Math.max(0, Math.min(100, Math.round((Math.max(0, env.totalCents) / goal) * 100))) : 0;
             const capPct = cap > 0 ? Math.min(100, Math.round((shownEnvSpent / cap) * 100)) : 0;
             const capFillClass = cap > 0 ? (shownEnvSpent > cap ? "over" : (capPct >= 80 ? "near" : "")) : "";
+
+            const headerRow = document.createElement("div");
+            headerRow.className = "envelope-header-row";
 
             const summaryBtn = document.createElement("button");
             summaryBtn.type = "button";
@@ -889,9 +921,31 @@
               renderAll();
             });
 
+            const orderBox = document.createElement("div");
+            orderBox.className = "envelope-order-btns";
+            const upBtn = document.createElement("button");
+            upBtn.type = "button"; upBtn.className = "order-btn"; upBtn.textContent = "↑"; upBtn.title = "Monter";
+            upBtn.disabled = idx === 0;
+            upBtn.addEventListener("click", (e) => { e.stopPropagation(); moveEnvelope(idx, -1); });
+
+            const downBtn = document.createElement("button");
+            downBtn.type = "button"; downBtn.className = "order-btn"; downBtn.textContent = "↓"; downBtn.title = "Descendre";
+            downBtn.disabled = idx === viewSnap.envelopes.length - 1;
+            downBtn.addEventListener("click", (e) => { e.stopPropagation(); moveEnvelope(idx, 1); });
+
+            orderBox.appendChild(upBtn);
+            orderBox.appendChild(downBtn);
+
+            headerRow.appendChild(summaryBtn);
+            headerRow.appendChild(orderBox);
+
             const details = document.createElement("div");
             details.className = "envelope-details";
             details.innerHTML = `
+              <div class="rename-row">
+                <label for="rename-${env.id}">Nom</label>
+                <input id="rename-${env.id}" type="text" value="${escapeHtml(env.name)}" />
+              </div>
               <div class="settings-grid">
                 <label class="mini-setting">
                   <span>Objectif €</span>
@@ -927,6 +981,12 @@
               </div>
             `;
 
+            details.querySelector(`#rename-${env.id}`).addEventListener("change", (e) => {
+              const nextName = e.target.value.trim();
+              if (!nextName) return;
+              const defObj = state.envelopeDefinitions.find((d) => d.id === env.id);
+              if (defObj) { defObj.name = nextName; renderAll(); }
+            });
             details.querySelector(`#goal-${env.id}`).addEventListener("change", (e) => {
               const defObj = state.envelopeDefinitions.find((d) => d.id === env.id);
               if (defObj) { defObj.goalCents = Math.max(0, toCents(e.target.value)); renderAll(); }
@@ -1012,7 +1072,7 @@
             correctBar.appendChild(clearAllocBtn);
             details.appendChild(correctBar);
 
-            item.appendChild(summaryBtn);
+            item.appendChild(headerRow);
             item.appendChild(details);
             envList.appendChild(item);
           });
@@ -1154,7 +1214,7 @@
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = url; a.download = "mon-budget-pastel-v7.json"; a.click();
+        a.href = url; a.download = "mon-budget-pastel-v8.json"; a.click();
         URL.revokeObjectURL(url);
       });
 
