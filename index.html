@@ -244,6 +244,27 @@
     }
     .envelope-correct-left { display: flex; gap: 6px; align-items: center; flex: 1; min-width: 190px; }
     .envelope-correct-left input { width: 105px; padding: 6px 8px; font-size: 0.82rem; }
+    .envelope-spend-box {
+      display: grid; grid-template-columns: 1.3fr 0.8fr auto; gap: 6px; margin-bottom: 8px;
+    }
+    @media (max-width: 540px) { .envelope-spend-box { grid-template-columns: 1fr; } }
+    .envelope-tx-list {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 8px; margin-top: 9px;
+    }
+    .envelope-tx-title {
+      font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.03em; margin-bottom: 6px; display: flex; justify-content: space-between;
+    }
+    .envelope-tx-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 6px 4px; border-bottom: 1px solid var(--border); font-size: 0.8rem;
+    }
+    .envelope-tx-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .envelope-tx-info { min-width: 0; flex: 1; }
+    .envelope-tx-label { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .envelope-tx-date { font-size: 0.7rem; color: var(--muted); }
+    .envelope-tx-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     @media (max-width: 540px) { .envelope-actions { grid-template-columns: 1fr auto; } }
 
     .alert-banner { background: var(--alert-bg); color: var(--alert-text); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 0.83rem; font-weight: 600; margin-bottom: 12px; display: none; }
@@ -507,7 +528,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "pastel_budget_multimonth_v11";
+      const STORAGE_KEY = "pastel_budget_multimonth_v12";
 
       const MONTH_KEYS = [
         "2026-12", "2027-01", "2027-02", "2027-03",
@@ -584,6 +605,7 @@
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY)
+            || localStorage.getItem("pastel_budget_multimonth_v11")
             || localStorage.getItem("pastel_budget_multimonth_v10")
             || localStorage.getItem("pastel_budget_multimonth_v9")
             || localStorage.getItem("pastel_budget_multimonth_v8")
@@ -1088,11 +1110,14 @@
               if (defObj) { defObj.monthlyCapCents = Math.max(0, toCents(e.target.value)); renderAll(); }
             });
 
-            const actions = document.createElement("div");
-            actions.className = "envelope-actions";
+            const allocRow = document.createElement("div");
+            allocRow.style.display = "grid";
+            allocRow.style.gridTemplateColumns = "1fr auto";
+            allocRow.style.gap = "6px";
+            allocRow.style.marginBottom = "8px";
 
             const allocInput = document.createElement("input");
-            allocInput.type = "number"; allocInput.step = "0.01"; allocInput.min = "0"; allocInput.placeholder = "Ajouter €";
+            allocInput.type = "number"; allocInput.step = "0.01"; allocInput.min = "0"; allocInput.placeholder = "Allouer € à cette enveloppe";
             const allocBtn = document.createElement("button");
             allocBtn.type = "button"; allocBtn.className = "btn-primary"; allocBtn.textContent = "+ Allouer";
             allocBtn.addEventListener("click", () => {
@@ -1107,7 +1132,14 @@
               allocInput.value = "";
               renderAll();
             });
+            allocRow.appendChild(allocInput);
+            allocRow.appendChild(allocBtn);
+            details.appendChild(allocRow);
 
+            const spendBox = document.createElement("div");
+            spendBox.className = "envelope-spend-box";
+            const spendLabelInput = document.createElement("input");
+            spendLabelInput.type = "text"; spendLabelInput.placeholder = "Libellé (ex. Lidl, café...)";
             const spendInput = document.createElement("input");
             spendInput.type = "number"; spendInput.step = "0.01"; spendInput.min = "0"; spendInput.placeholder = "Dépense €";
             const spendBtn = document.createElement("button");
@@ -1117,16 +1149,19 @@
               if (spCents <= 0) return;
               m.transactions.push({
                 id: "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6),
-                envId: env.id, envName: env.name, label: env.name, amountCents: spCents,
+                envId: env.id, envName: env.name,
+                label: spendLabelInput.value.trim() || env.name,
+                amountCents: spCents,
                 date: new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
               });
+              spendLabelInput.value = "";
               spendInput.value = "";
               renderAll();
             });
-
-            actions.appendChild(allocInput); actions.appendChild(allocBtn);
-            actions.appendChild(spendInput); actions.appendChild(spendBtn);
-            details.appendChild(actions);
+            spendBox.appendChild(spendLabelInput);
+            spendBox.appendChild(spendInput);
+            spendBox.appendChild(spendBtn);
+            details.appendChild(spendBox);
 
             const correctBar = document.createElement("div");
             correctBar.className = "envelope-correct-bar";
@@ -1163,6 +1198,49 @@
             correctBar.appendChild(correctLeft);
             correctBar.appendChild(clearAllocBtn);
             details.appendChild(correctBar);
+
+            const envTxs = (m.transactions || []).filter((t) => t.envId === env.id);
+            const txBox = document.createElement("div");
+            txBox.className = "envelope-tx-list";
+            const txTitle = document.createElement("div");
+            txTitle.className = "envelope-tx-title";
+            txTitle.innerHTML = `<span>Dépenses de l'enveloppe (${envTxs.length})</span><span>${formatEur(shownEnvSpent)}</span>`;
+            txBox.appendChild(txTitle);
+
+            if (envTxs.length === 0) {
+              const empty = document.createElement("div");
+              empty.style.fontSize = "0.75rem";
+              empty.style.color = "var(--muted)";
+              empty.textContent = "Aucune dépense ce mois-ci.";
+              txBox.appendChild(empty);
+            } else {
+              [...envTxs].reverse().forEach((tx) => {
+                const txRow = document.createElement("div");
+                txRow.className = "envelope-tx-row";
+                txRow.innerHTML = `
+                  <div class="envelope-tx-info">
+                    <div class="envelope-tx-label">${escapeHtml(tx.label || env.name)}</div>
+                    <div class="envelope-tx-date">${escapeHtml(tx.date || "")}</div>
+                  </div>
+                  <div class="envelope-tx-right">
+                    <strong>- ${formatEur(tx.amountCents)}</strong>
+                  </div>
+                `;
+                const delTxBtn = document.createElement("button");
+                delTxBtn.type = "button";
+                delTxBtn.className = "btn-ghost";
+                delTxBtn.style.padding = "3px 7px";
+                delTxBtn.title = "Supprimer cette dépense";
+                delTxBtn.textContent = "✕";
+                delTxBtn.addEventListener("click", () => {
+                  m.transactions = m.transactions.filter((x) => x.id !== tx.id);
+                  renderAll();
+                });
+                txRow.querySelector(".envelope-tx-right").appendChild(delTxBtn);
+                txBox.appendChild(txRow);
+              });
+            }
+            details.appendChild(txBox);
 
             item.appendChild(headerRow);
             item.appendChild(details);
@@ -1311,7 +1389,7 @@
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = url; a.download = "mon-budget-pastel-v11.json"; a.click();
+        a.href = url; a.download = "mon-budget-pastel-v12.json"; a.click();
         URL.revokeObjectURL(url);
       });
 
